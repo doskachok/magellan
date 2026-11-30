@@ -14,6 +14,7 @@
   "youBorrowed": "you borrowed",
   "notInvolved": "not involved",
   "changePhoto": "Change photo",
+  "photoUnreadable": "This photo can't be used. Try a JPEG or PNG.",
   "errorTitle": "Something went wrong",
   "errorDescription": "An unexpected error occurred. Try again, and if it keeps happening, reload the app.",
   "errorAction": "Back to groups",

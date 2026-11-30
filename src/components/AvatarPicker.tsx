@@ -1,8 +1,10 @@
 import { useEffect, useId, useMemo } from 'react';
 import { Camera } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import toast from 'react-hot-toast';
 import styled from 'styled-components';
 
+import { resizeImage } from 'lib/resizeImage';
 import { Avatar } from './Avatar';
 
 const Root = styled.div`
@@ -69,7 +71,17 @@ export const AvatarPicker = ({ name, src, file, onFileChange, disabled }: Avatar
         type="file"
         accept="image/*"
         disabled={disabled}
-        onChange={event => onFileChange(event.target.files?.[0] ?? null)}
+        onChange={async event => {
+          const picked = event.target.files?.[0];
+          event.target.value = '';
+          if (!picked) return;
+          // Full-size phone photos exceed the API/storage limits, so shrink like receipts do.
+          try {
+            onFileChange(await resizeImage(picked));
+          } catch {
+            toast.error(t('photoUnreadable'));
+          }
+        }}
       />
     </Root>
   );

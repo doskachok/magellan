@@ -49,7 +49,11 @@ const bgSyncPlugin = new BackgroundSyncPlugin('magellanQueue', {
  // Dynamic resources with backgorund sync, no caching
 for (let method of bgSyncHttpMethods) {
   registerRoute(
-    ({ url }) => url.origin !== self.location.origin,
+    // File uploads skip the worker: iOS Safari drops the file from FormData when a SW re-sends it
+    // (API answers "The file field is required"), and queueing photos for replay isn't wanted anyway.
+    ({ url, request }) =>
+      url.origin !== self.location.origin &&
+      !request.headers.get('Content-Type')?.startsWith('multipart/form-data'),
     new NetworkOnly({
       plugins: [bgSyncPlugin]
     }),
