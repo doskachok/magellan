@@ -7,7 +7,7 @@ import styled from 'styled-components';
 import { IconButton, Spinner } from 'components';
 import type { Receipt } from '../types';
 import type { DraftAction, PendingReceipt } from './draft';
-import { MAX_RECEIPTS, RECEIPT_TYPES, ReceiptError, resizeImage } from './resizeImage';
+import { MAX_RECEIPTS, RECEIPT_TYPES, ReceiptError, resizeImage } from 'lib/resizeImage';
 
 const Wrapper = styled.div`
   display: flex;
