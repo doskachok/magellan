@@ -1,6 +1,6 @@
 import { api, ApiTag } from 'store/api';
 import type { User } from 'features/users/types';
-import type { CreateSettlement, CurrencyStatistics, Debt, Group, GroupListItem, SaveGroup } from './types';
+import type { CreateSettlement, CurrencyStatistics, Debt, Group, GroupListItem, InvitePreview, SaveGroup } from './types';
 
 const URL = 'transaction-groups';
 
@@ -74,6 +74,23 @@ export const groupsApi = api.injectEndpoints({
       query: groupId => ({ url: `${URL}/${groupId}`, method: 'DELETE' }),
       invalidatesTags: goneGroupTags,
     }),
+    getInviteToken: build.query<string, string>({
+      query: groupId => `${URL}/${groupId}/invite`,
+      transformResponse: (link: { token: string }) => link.token,
+      providesTags: (_result, _error, groupId) => [{ type: ApiTag.Group, id: `invite-${groupId}` }],
+    }),
+    resetInvite: build.mutation<string, string>({
+      query: groupId => ({ url: `${URL}/${groupId}/invite/reset`, method: 'POST' }),
+      transformResponse: (link: { token: string }) => link.token,
+      invalidatesTags: (_result, _error, groupId) => [{ type: ApiTag.Group, id: `invite-${groupId}` }],
+    }),
+    getInvite: build.query<InvitePreview, string>({
+      query: token => `invites/${token}`,
+    }),
+    joinGroup: build.mutation<string, { token: string; placeholderId?: string }>({
+      query: ({ token, placeholderId }) => ({ url: `invites/${token}/join`, method: 'POST', body: { placeholderId } }),
+      invalidatesTags: [ApiTag.Groups, ApiTag.KnownUsers],
+    }),
     setArchived: build.mutation<void, { groupId: string; archived: boolean }>({
       query: ({ groupId, archived }) => ({ url: `${URL}/${groupId}/archive`, method: archived ? 'POST' : 'DELETE' }),
       invalidatesTags: [ApiTag.Groups],
@@ -95,4 +112,9 @@ export const {
   useLeaveGroupMutation,
   useDeleteGroupMutation,
   useSetArchivedMutation,
+  useGetInviteTokenQuery,
+  useLazyGetInviteTokenQuery,
+  useResetInviteMutation,
+  useGetInviteQuery,
+  useJoinGroupMutation,
 } = groupsApi;

@@ -34,6 +34,16 @@ export interface Group {
   transactions: GroupTransaction[];
 }
 
+export interface InvitePreview {
+  groupId: string;
+  name: string;
+  avatarId?: string | null;
+  memberCount: number;
+  /** Name-only members the person joining can take over. */
+  placeholders: User[];
+  isMember: boolean;
+}
+
 export interface Debt {
   lenderId: string;
   lenderName: string;

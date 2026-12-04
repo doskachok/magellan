@@ -54,6 +54,8 @@ describe('describeActivity', () => {
     [ActivityType.RepaymentRestored, { details: { name: 'Carol', amount: '12.40', currency: 'EUR' } }, 'Bob restored Carol’s €12.40 repayment'],
     [ActivityType.ReceiptAdded, { details: { name: 'bill.pdf' } }, 'Bob attached bill.pdf'],
     [ActivityType.ReceiptRemoved, { details: { name: 'bill.pdf' } }, 'Bob removed bill.pdf'],
+    [ActivityType.MemberJoined, {}, 'Bob joined with the invite link'],
+    [ActivityType.PlaceholderClaimed, { details: { name: 'Eve' } }, 'Bob joined as Eve'],
   ] as const)('describes type %s', (type, overrides, expected) => {
     expect(text(type, overrides as Partial<ActivityItem>)).toBe(expected);
   });

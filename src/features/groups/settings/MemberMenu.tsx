@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Ellipsis, UserCheck, UserMinus } from 'lucide-react';
+import { Ellipsis, Link2, UserCheck, UserMinus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import styled from 'styled-components';
 
 import { Button, ConfirmDialog, Dialog, IconButton, Muted } from 'components';
+import { inviteUrl, shareLink } from 'lib/share';
 import { getDisplayName, type User } from 'features/users/types';
-import { useRemoveParticipantMutation } from '../api';
+import { useLazyGetInviteTokenQuery, useRemoveParticipantMutation } from '../api';
 
 const Actions = styled.div`
   display: flex;
@@ -29,7 +30,16 @@ export const MemberMenu = ({ groupId, member, canRemove, removeBlockedReason, on
   const [isOpen, setIsOpen] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [removeParticipant, { isLoading: isRemoving }] = useRemoveParticipantMutation();
+  const [getInviteToken, { isFetching: isFetchingInvite }] = useLazyGetInviteTokenQuery();
   const name = getDisplayName(member);
+
+  const shareInvite = async () => {
+    const result = await getInviteToken(groupId, true);
+    if (!result.data) return;
+    const shared = await shareLink(inviteUrl(result.data, member.id), t('invitePersonTitle', { name }));
+    if (shared === 'copied') toast.success(t('inviteCopied'));
+    setIsOpen(false);
+  };
 
   const handleRemove = async () => {
     const result = await removeParticipant({ groupId, userId: member.id });
@@ -45,6 +55,11 @@ export const MemberMenu = ({ groupId, member, canRemove, removeBlockedReason, on
 
       <Dialog open={isOpen} title={name} onClose={() => setIsOpen(false)}>
         <Actions>
+          {member.isPlaceholder && (
+            <Button variant="secondary" fullWidth icon={<Link2 size={18} />} loading={isFetchingInvite} onClick={() => void shareInvite()}>
+              {t('shareInviteFor', { name })}
+            </Button>
+          )}
           {member.isPlaceholder && (
             <Button
               variant="secondary"

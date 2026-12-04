@@ -41,5 +41,7 @@
   "method_Equal": "Equally",
   "method_AssignedAmount": "By amount",
   "method_Percentage": "By percent",
-  "method_Shares": "By shares"
+  "method_Shares": "By shares",
+  "type_18": "{{actor}} joined with the invite link",
+  "type_19": "{{actor}} joined as {{name}}"
 }
