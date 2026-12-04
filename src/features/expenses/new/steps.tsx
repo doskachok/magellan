@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, CircleDashed } from 'lucide-react';
 
 import { Avatar, Card, PlaceholderLabel, SegmentedControl, SelectField, Stack, TextAreaField, TextField } from 'components';
 import { CURRENCIES, getFileUrl } from 'lib/config';
+import { CATEGORIES, categoryKey, type TransactionCategory } from '../categories';
 import { formatMoney } from 'lib/format';
 import { getDisplayName, type User } from 'features/users/types';
 import type { GroupListItem } from 'features/groups/types';
@@ -58,6 +59,12 @@ export const DetailsStep = ({ draft, dispatch, groups, currencyCode, showErrors,
             value={draft.date}
             error={showErrors && !draft.date ? t('dateRequired') : undefined}
             onChange={event => dispatch({ type: 'update', patch: { date: event.target.value } })}
+          />
+          <SelectField
+            label={t('category')}
+            value={String(draft.category)}
+            options={CATEGORIES.map(category => ({ value: String(category), label: t(categoryKey(category), { ns: 'common' }) }))}
+            onChange={event => dispatch({ type: 'update', patch: { category: Number(event.target.value) as TransactionCategory } })}
           />
           <SelectField
             label={t('currency')}

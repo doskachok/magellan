@@ -1,3 +1,4 @@
+import { TransactionCategory } from '../categories';
 import { toDateInputValue } from 'lib/format';
 import type { AmountInputs, RestMode, SplitMode, SplitState } from '../split';
 import { SplitMethod, type PartialAssignment, type Transaction } from '../types';
@@ -21,6 +22,7 @@ export interface ExpenseDraft {
   currencyCode: string;
   /** Optional; empty means no note. */
   note: string;
+  category: TransactionCategory;
   payerMode: PayerMode;
   /** Empty means "the current user". */
   payerId: string;
@@ -36,7 +38,7 @@ export interface ExpenseDraft {
 export type DraftAction =
   | { type: 'goTo'; step: ExpenseDraft['step'] }
   | { type: 'selectGroup'; groupId: string }
-  | { type: 'update'; patch: Partial<Pick<ExpenseDraft, 'name' | 'date' | 'currencyCode' | 'note' | 'payerMode' | 'payerId' | 'amount'>> }
+  | { type: 'update'; patch: Partial<Pick<ExpenseDraft, 'name' | 'date' | 'currencyCode' | 'note' | 'category' | 'payerMode' | 'payerId' | 'amount'>> }
   | { type: 'setPayerAmount'; userId: string; value: string }
   | { type: 'setSplitMode'; mode: SplitMode }
   | { type: 'toggleIncluded'; userId: string; included: boolean }
@@ -56,6 +58,7 @@ export const createDraft = (groupId = ''): ExpenseDraft => ({
   date: toDateInputValue(),
   currencyCode: '',
   note: '',
+  category: TransactionCategory.Other,
   payerMode: 'single',
   payerId: '',
   amount: '',
@@ -113,6 +116,7 @@ export const draftFromExpense = (expense: Transaction, groupId: string, memberId
     date: toDateInputValue(new Date(expense.paymentDateUtc)),
     currencyCode: expense.currencyCode,
     note: expense.note ?? '',
+    category: expense.category ?? TransactionCategory.Other,
     payerMode: single ? 'single' : 'multiple',
     payerId: single ? expense.payerDetails[0].payerId : '',
     amount: single ? money(expense.payerDetails[0].amount) : '',

@@ -144,5 +144,12 @@
   "iAmHint": "Take over what was added under this name",
   "iAmNew": "I'm new here",
   "inviteInvalidTitle": "This invite link doesn't work",
-  "inviteInvalidDescription": "It may have been reset, or the group was deleted. Ask for a new link."
+  "inviteInvalidDescription": "It may have been reset, or the group was deleted. Ask for a new link.",
+  "statsByCategory": "By category",
+  "payBackTitle": "How to pay {{name}}",
+  "payBackNone": "{{name}} hasn't added payment details yet.",
+  "payBackHint": "Pay first, then record the payment below.",
+  "copyPaymentNote": "Copy payment details",
+  "openPaymentLink": "Open payment link",
+  "paymentCopied": "Copied"
 }

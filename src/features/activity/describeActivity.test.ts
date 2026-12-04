@@ -1,5 +1,6 @@
 import i18next, { type TFunction } from 'i18next';
 import activity from '../../../public/locales/en/activity.json';
+import common from '../../../public/locales/en/common.json';
 import { describeActivity } from './describeActivity';
 import { ActivityType, type ActivityItem } from './types';
 
@@ -12,7 +13,7 @@ beforeAll(async () => {
   const instance = i18next.createInstance();
   await instance.init({
     lng: 'en',
-    resources: { en: { activity } },
+    resources: { en: { activity, common } },
     keySeparator: false,
     interpolation: { escapeValue: false },
   });
@@ -98,6 +99,15 @@ describe('describeActivity', () => {
       t,
     );
     expect(changes).toEqual(['Split: Equally: Alice 10.00 → By amount: Alice 4.00']);
+  });
+
+  it('names categories in words', () => {
+    const { changes } = describeActivity(
+      item(ActivityType.ExpenseEdited, { details: { changes: [{ field: 'category', from: 'Other', to: 'FoodAndDrink' }] } }),
+      me.id,
+      t,
+    );
+    expect(changes).toEqual(['Category: Other → Food & drink']);
   });
 
   it('says a photo changed without values', () => {

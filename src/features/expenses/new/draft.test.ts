@@ -1,6 +1,7 @@
 import { buildAssignments, buildPayerDetails } from '../split';
 import { SplitMethod, type Transaction } from '../types';
-import { draftFromExpense, draftReducer, type ExpenseDraft } from './draft';
+import { TransactionCategory } from '../categories';
+import { createDraft, draftFromExpense, draftReducer, type ExpenseDraft } from './draft';
 
 const members = ['alice', 'bob', 'carol'];
 
@@ -14,6 +15,7 @@ const expense = (overrides: Partial<Transaction>): Transaction => ({
   note: null,
   isLocked: false,
   receipts: [],
+  category: TransactionCategory.Other,
   payerDetails: [{ payerId: 'alice', amount: 30 }],
   partialsAssignments: [],
   partialsAssignmentsTranslated: [],
@@ -28,7 +30,9 @@ const roundTrip = (draft: ExpenseDraft) => ({
 
 describe('draftFromExpense', () => {
   it('prefills the details and starts at the first step', () => {
-    const draft = draftFromExpense(expense({ note: 'Birthday' }), 'g1', members);
+    const draft = draftFromExpense(expense({ note: 'Birthday', category: TransactionCategory.FoodAndDrink }), 'g1', members);
+
+    expect(draft.category).toBe(TransactionCategory.FoodAndDrink);
 
     expect(draft).toMatchObject({ step: 0, groupId: 'g1', name: 'Dinner', date: '2026-10-12', currencyCode: 'EUR', note: 'Birthday' });
     expect(draft.receipts).toEqual([]);
@@ -145,5 +149,11 @@ describe('draftReducer receipts', () => {
     const start = draftFromExpense(expense({}), 'g1', members);
 
     expect(draftReducer(start, { type: 'removeStoredReceipt', receiptId: 'r1' }).removedReceiptIds).toEqual(['r1']);
+  });
+});
+
+describe('createDraft', () => {
+  it('starts as Other', () => {
+    expect(createDraft('g1').category).toBe(TransactionCategory.Other);
   });
 });

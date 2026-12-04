@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { createElement, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { HandCoins, Lock, Pencil, Receipt, Trash2 } from 'lucide-react';
@@ -28,6 +28,7 @@ import { routes } from 'lib/routes';
 import { useGetGroupQuery } from 'features/groups/api';
 import { useCurrentUserId } from 'features/users/api';
 import { getDisplayName, type User } from 'features/users/types';
+import { categoryIcon, categoryKey } from './categories';
 import { useDeleteTransactionMutation, useGetTransactionQuery, useRestoreTransactionMutation } from './api';
 import { EditRepaymentDialog } from './details/EditRepaymentDialog';
 import { HistorySection } from './details/HistorySection';
@@ -170,11 +171,12 @@ const ExpenseDetailsPage = () => {
       <>
         <Hero $padded>
           <HeroIcon aria-hidden>
-            {expense.isSettlement ? <HandCoins size={28} /> : <Receipt size={28} />}
+            {expense.isSettlement ? <HandCoins size={28} /> : createElement(categoryIcon(expense.category), { size: 28 })}
           </HeroIcon>
           <HeroTitle>{expense.isSettlement ? t('settlement') : expense.name}</HeroTitle>
           <HeroAmount>{formatMoney(total, expense.currencyCode)}</HeroAmount>
           <Muted>
+            {!expense.isSettlement && `${t(categoryKey(expense.category), { ns: 'common' })} · `}
             {formatShortDate(expense.paymentDateUtc)}
             {group && ` · ${group.name}`}
           </Muted>

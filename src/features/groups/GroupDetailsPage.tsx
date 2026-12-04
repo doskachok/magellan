@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { createElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { ChartPie, CheckCircle2, HandCoins, History, Plus, Receipt, Settings } from 'lucide-react';
@@ -22,6 +22,7 @@ import {
   TopBar,
 } from 'components';
 import { getFileUrl } from 'lib/config';
+import { categoryIcon } from 'features/expenses/categories';
 import { dayKey, formatDay, formatMoney, toneOf } from 'lib/format';
 import { routes } from 'lib/routes';
 import { useCurrentUserId } from 'features/users/api';
@@ -217,7 +218,7 @@ const GroupDetailsPage = () => {
                               </SettlementIcon>
                             ) : (
                               <ExpenseIcon aria-hidden>
-                                <Receipt size={20} />
+                                {createElement(categoryIcon(transaction.category), { size: 20 })}
                               </ExpenseIcon>
                             )
                           }

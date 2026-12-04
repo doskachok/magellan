@@ -1,7 +1,7 @@
 import { api, ApiTag } from 'store/api';
 import { useAppSelector } from 'store';
 import { selectUserId } from 'store/authSlice';
-import type { UpdateUser, User } from './types';
+import type { PaymentDetails, UpdateUser, User } from './types';
 
 export const usersApi = api.injectEndpoints({
   endpoints: build => ({
@@ -12,13 +12,17 @@ export const usersApi = api.injectEndpoints({
     searchUsers: build.query<User[], string>({
       query: startsWith => ({ url: 'users', params: { startsWith } }),
     }),
+    getPaymentDetails: build.query<PaymentDetails, string>({
+      query: id => `users/${id}/payment-details`,
+      providesTags: (_result, _error, id) => [{ type: ApiTag.User, id: `payment-${id}` }],
+    }),
     getKnownUsers: build.query<User[], void>({
       query: () => 'users/knowns',
       providesTags: [ApiTag.KnownUsers],
     }),
     updateUser: build.mutation<User, UpdateUser>({
       query: body => ({ url: 'users', method: 'PUT', body }),
-      invalidatesTags: (_result, _error, { id }) => [{ type: ApiTag.User, id }, ApiTag.Group],
+      invalidatesTags: (_result, _error, { id }) => [{ type: ApiTag.User, id }, { type: ApiTag.User, id: `payment-${id}` }, ApiTag.Group],
     }),
     uploadFile: build.mutation<{ id: string }, File>({
       query: file => {
@@ -34,6 +38,7 @@ export const {
   useGetUserQuery,
   useSearchUsersQuery,
   useGetKnownUsersQuery,
+  useGetPaymentDetailsQuery,
   useUpdateUserMutation,
   useUploadFileMutation,
 } = usersApi;
