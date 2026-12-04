@@ -63,7 +63,7 @@ const SignInPage = () => {
         </Button>
       </AuthForm>
       <AuthFooter>
-        {t('noAccount')} <Link to={routes.signUp}>{t('createAccount')}</Link>
+        {t('noAccount')} <Link to={routes.signUp} state={location.state}>{t('createAccount')}</Link>
       </AuthFooter>
     </AuthLayout>
   );

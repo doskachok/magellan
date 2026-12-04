@@ -130,10 +130,12 @@ interface DonutChartProps {
   totalCaption: string;
   /** The total in the middle; defaults to the sum of the slices. */
   total?: number;
+  /** Person charts show an avatar per legend row; others (e.g. categories) don't. */
+  withAvatars?: boolean;
 }
 
 /** Part-to-whole donut with a legend that always carries the values, so nothing relies on colour alone. */
-export const DonutChart = ({ label, slices, currencyCode, totalCaption, total: displayedTotal }: DonutChartProps) => {
+export const DonutChart = ({ label, slices, currencyCode, totalCaption, total: displayedTotal, withAvatars = true }: DonutChartProps) => {
   const theme = useTheme();
   const [activeKey, setActiveKey] = useState<string | null>(null);
 
@@ -191,7 +193,7 @@ export const DonutChart = ({ label, slices, currencyCode, totalCaption, total: d
             onMouseLeave={() => setActiveKey(null)}
           >
             <Swatch $color={colorOf(slice)} aria-hidden />
-            {slice.key === OTHER_KEY ? <span /> : <Avatar name={slice.label} src={getFileUrl(slice.avatarId)} size={28} />}
+            {slice.key === OTHER_KEY || !withAvatars ? <span /> : <Avatar name={slice.label} src={getFileUrl(slice.avatarId)} size={28} />}
             <Name>{slice.label}</Name>
             <Amount>{formatMoney(slice.value, currencyCode)}</Amount>
             <Percent>{formatPercent(slice.value, total)}</Percent>

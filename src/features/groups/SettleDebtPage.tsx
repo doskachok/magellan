@@ -12,6 +12,7 @@ import { routes } from 'lib/routes';
 import { isAmountInput } from 'features/expenses/new/draft';
 import { useCurrentUserId } from 'features/users/api';
 import { useGetGroupDebtsQuery, useSettleDebtMutation } from './api';
+import { PayBackCard } from './PayBackCard';
 import { settlementIssue, toSettlement } from './settlement';
 import type { Debt } from './types';
 
@@ -89,6 +90,8 @@ const SettleForm = ({ groupId, debt }: { groupId: string; debt: Debt }) => {
         <HeroTitle>{title}</HeroTitle>
         <Muted>{t('settleOwed', { amount: owed })}</Muted>
       </Hero>
+
+      {debt.debtorId === userId && <PayBackCard lenderId={debt.lenderId} lenderName={debt.lenderName} />}
 
       <Card $padded>
         <Form id={FORM_ID} onSubmit={handleSubmit} noValidate>

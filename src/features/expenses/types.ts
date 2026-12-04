@@ -1,3 +1,4 @@
+import type { TransactionCategory } from './categories';
 /** Mirrors the backend `SplitMethod` enum. */
 export enum SplitMethod {
   AssignedAmount = 0,
@@ -33,6 +34,7 @@ export interface Transaction {
   currencyCode: string;
   /** A repayment between two members rather than an expense. */
   isSettlement: boolean;
+  category: TransactionCategory;
   note?: string | null;
   /** Someone in it left the group, so it can't be edited, deleted or restored. */
   isLocked: boolean;
@@ -49,6 +51,7 @@ export interface CreateTransaction {
   paymentDateUtc: string;
   currencyCode: string;
   note?: string | null;
+  category?: TransactionCategory;
   payerDetails: PayerDetail[];
   partialsAssignments: PartialAssignment[];
 }

@@ -21,6 +21,8 @@ const formatValue = (change: FieldChange, value: string, currency: string | null
       return formatAmount(value, currency);
     case 'date':
       return formatDate(value);
+    case 'category':
+      return t(`category_${value}`, { ns: 'common' });
     case 'split':
       // The API sends the method's code first, e.g. `Equal: Alice 10.00, Bob 10.00`.
       return value.replace(/^(\w+):/, (_match, method: string) => `${t(`method_${method}`)}:`);

@@ -14,6 +14,7 @@ export const routes = {
   editExpense: (groupId: string, expenseId: string) => `/groups/${groupId}/expenses/${expenseId}/edit`,
   newExpense: (groupId?: string) => (groupId ? `/expenses/new?groupId=${groupId}` : '/expenses/new'),
   account: '/account',
+  join: (token: string, placeholderId?: string) => `/join/${token}${placeholderId ? `?as=${placeholderId}` : ''}`,
 } as const;
 
 /** Path patterns for the router; keep in sync with the builders above. */
@@ -26,4 +27,5 @@ export const routePatterns = {
   expense: '/groups/:groupId/expenses/:expenseId',
   editExpense: '/groups/:groupId/expenses/:expenseId/edit',
   newExpense: '/expenses/new',
+  join: '/join/:token',
 } as const;

@@ -22,6 +22,7 @@ import { useAppDispatch } from 'store';
 import { loggedOut } from 'store/authSlice';
 import { useCurrentUser, useUpdateUserMutation, useUploadFileMutation } from 'features/users/api';
 import type { User } from 'features/users/types';
+import { PaymentDetailsCard } from './PaymentDetailsCard';
 
 interface ProfileForm {
   name: string;
@@ -87,6 +88,7 @@ const AccountPage = () => {
   return (
     <Screen withNav topBar={<TopBar title={t('title')} />}>
       {isLoading || !user ? <PageSpinner /> : <ProfileCard key={user.id} user={user} />}
+      {user && <PaymentDetailsCard key={`payment-${user.id}`} user={user} />}
 
       <Section title={t('session')}>
         <Card>

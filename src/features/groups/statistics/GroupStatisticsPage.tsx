@@ -25,6 +25,7 @@ import { DonutChart } from './DonutChart';
 import { MonthlyChart } from './MonthlyChart';
 import { PaidVsShareChart } from './PaidVsShareChart';
 import { toSlices } from './slices';
+import { categoryKey, categorySlices } from 'features/expenses/categories';
 
 /** Twelve bars still fit a phone; older months drop off the chart. */
 const MAX_MONTHS = 12;
@@ -121,6 +122,21 @@ const GroupStatisticsPage = () => {
             </div>
           </Tiles>
         </TotalCard>
+
+        {stats.categories.length > 0 && (
+          <Section title={t('statsByCategory')}>
+            <ChartCard $padded>
+              <DonutChart
+                label={t('statsByCategory')}
+                slices={categorySlices(stats.categories, category => t(categoryKey(category), { ns: 'common' }), theme.chart.series.length)}
+                currencyCode={currencyCode}
+                totalCaption={t('statsTotal')}
+                total={stats.totalSpent}
+                withAvatars={false}
+              />
+            </ChartCard>
+          </Section>
+        )}
 
         <Section title={t('statsWhoPaid')}>
           <ChartCard $padded>

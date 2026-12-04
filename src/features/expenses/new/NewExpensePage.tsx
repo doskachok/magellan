@@ -103,6 +103,7 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
       name: draft.name.trim(),
       currencyCode,
       note: draft.note.trim() || null,
+      category: draft.category,
       // Noon local time keeps the chosen calendar day stable across time zones.
       paymentDateUtc: new Date(`${draft.date}T12:00:00`).toISOString(),
       ...split,

@@ -1,7 +1,7 @@
 import { api, ApiTag } from 'store/api';
 import { useAppSelector } from 'store';
 import { selectUserId } from 'store/authSlice';
-import type { UpdateUser, User } from './types';
+import type { PaymentDetails, UpdateUser, User } from './types';
 
 export const usersApi = api.injectEndpoints({
   endpoints: build => ({
@@ -11,6 +11,15 @@ export const usersApi = api.injectEndpoints({
     }),
     searchUsers: build.query<User[], string>({
       query: startsWith => ({ url: 'users', params: { startsWith } }),
+    }),
+    getPaymentDetails: build.query<PaymentDetails, string>({
+      query: id => `users/${id}/payment-details`,
+      providesTags: (_result, _error, id) => [{ type: ApiTag.User, id: `payment-${id}` }],
+    }),
+    // Separate from the profile so saving a name can never clear these.
+    updatePaymentDetails: build.mutation<void, PaymentDetails & { userId: string }>({
+      query: ({ userId: _userId, ...body }) => ({ url: 'users/payment-details', method: 'PUT', body }),
+      invalidatesTags: (_result, _error, { userId }) => [{ type: ApiTag.User, id: `payment-${userId}` }],
     }),
     getKnownUsers: build.query<User[], void>({
       query: () => 'users/knowns',
@@ -34,6 +43,8 @@ export const {
   useGetUserQuery,
   useSearchUsersQuery,
   useGetKnownUsersQuery,
+  useGetPaymentDetailsQuery,
+  useUpdatePaymentDetailsMutation,
   useUpdateUserMutation,
   useUploadFileMutation,
 } = usersApi;

@@ -14,4 +14,10 @@ export interface UpdateUser {
   avatarId?: string | null;
 }
 
+/** How to pay someone back; the API only shares it within your groups. */
+export interface PaymentDetails {
+  paymentLink?: string | null;
+  paymentNote?: string | null;
+}
+
 export const getDisplayName = (user: Pick<User, 'name' | 'username'>) => user.name?.trim() || user.username;

@@ -9,5 +9,11 @@
   "session": "Session",
   "logOut": "Log out",
   "logOutTitle": "Log out?",
-  "logOutMessage": "You'll need your username and password to sign back in."
+  "logOutMessage": "You'll need your username and password to sign back in.",
+  "paymentTitle": "Getting paid back",
+  "paymentLink": "Payment link (optional)",
+  "paymentLinkHint": "A PayPal.me, Revolut.me or similar link. Only people in your groups see it.",
+  "paymentNote": "Payment details (optional)",
+  "paymentNoteHint": "E.g. an IBAN or card number for transfers. Only people in your groups see it.",
+  "paymentSaved": "Payment details saved"
 }

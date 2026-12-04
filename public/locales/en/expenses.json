@@ -98,5 +98,6 @@
   "receipt_unreadable": "{{name}} can't be read. Try a JPEG or PNG.",
   "receipt_tooLarge": "{{name}} is larger than 5 MB.",
   "receipt_unsupported": "{{name}} isn't a photo or PDF.",
-  "receiptUploadFailed": "{{name}} couldn't be uploaded"
+  "receiptUploadFailed": "{{name}} couldn't be uploaded",
+  "category": "Category"
 }

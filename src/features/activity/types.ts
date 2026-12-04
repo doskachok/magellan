@@ -20,6 +20,8 @@ export enum ActivityType {
   RepaymentRestored = 15,
   ReceiptAdded = 16,
   ReceiptRemoved = 17,
+  MemberJoined = 18,
+  PlaceholderClaimed = 19,
 }
 
 export interface FieldChange {

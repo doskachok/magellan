@@ -1,7 +1,7 @@
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { Check, Circle } from 'lucide-react';
 import styled from 'styled-components';
 
@@ -36,6 +36,9 @@ const SignUpPage = () => {
   const { t } = useTranslation('auth');
   const { t: tv } = useTranslation('validation');
   const navigate = useNavigate();
+  // Set when someone was sent to sign in first, e.g. from an invite link; they go back there afterwards.
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from;
   const [signUp, { isLoading: isSigningUp }] = useSignUpMutation();
   const [signIn, { isLoading: isSigningIn }] = useSignInMutation();
 
@@ -65,7 +68,7 @@ const SignUpPage = () => {
 
     // Registration succeeded — sign straight in rather than making the user retype everything.
     const signedIn = await signIn({ login: form.username, password: form.password });
-    navigate('data' in signedIn ? routes.groups : routes.signIn, { replace: true });
+    navigate('data' in signedIn ? (from ?? routes.groups) : routes.signIn, { replace: true, state: location.state });
   };
 
   // API messages arrive already translated; client messages are i18n keys.
@@ -120,7 +123,7 @@ const SignUpPage = () => {
         </Button>
       </AuthForm>
       <AuthFooter>
-        {t('haveAccount')} <Link to={routes.signIn}>{t('signIn')}</Link>
+        {t('haveAccount')} <Link to={routes.signIn} state={location.state}>{t('signIn')}</Link>
       </AuthFooter>
     </AuthLayout>
   );

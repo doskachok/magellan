@@ -30,6 +30,7 @@ import { useGetGroupDebtsQuery, useGetGroupQuery, useSaveGroupMutation } from '.
 import { AddMemberDialog } from './AddMemberDialog';
 import { formatBalances, openBalances } from './memberBalance';
 import { GroupActionsSection } from './settings/GroupActionsSection';
+import { InviteSection } from './settings/InviteSection';
 import { MemberMenu } from './settings/MemberMenu';
 import type { Group } from './types';
 
@@ -197,6 +198,7 @@ const GroupSettingsPage = () => {
           {/* Keyed so the form re-initialises when the loaded group changes. */}
           <GroupDetailsForm key={group?.id ?? 'new'} group={group} />
           {group && <MembersSection group={group} />}
+          {group && <InviteSection group={group} />}
           {group && <GroupActionsSection group={group} />}
         </>
       )}

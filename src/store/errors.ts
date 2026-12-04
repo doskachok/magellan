@@ -31,9 +31,13 @@ export const getErrorMessage = (error: unknown): string | null => {
   return problem?.detail ?? Object.values(getFieldErrors(error))[0] ?? problem?.title ?? 'Something went wrong.';
 };
 
+/** Endpoints whose screens explain their own failure, so a toast would only repeat it. */
+const SELF_REPORTING_ENDPOINTS = new Set(['getInvite']);
+
 /** Surfaces failed API calls as toasts so screens only handle the errors they can do something about. */
 export const errorToastMiddleware: Middleware = () => next => action => {
-  if (isRejectedWithValue(action)) {
+  const endpointName = (action as { meta?: { arg?: { endpointName?: string } } }).meta?.arg?.endpointName;
+  if (isRejectedWithValue(action) && !SELF_REPORTING_ENDPOINTS.has(endpointName ?? '')) {
     const message = getErrorMessage(action.payload);
     if (message) toast.error(message, { id: message });
   }

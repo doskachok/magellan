@@ -20,5 +20,15 @@
   "errorAction": "Back to groups",
   "youPaid": "you paid",
   "youReceived": "you received",
-  "notSignedUp": "not signed up"
+  "notSignedUp": "not signed up",
+  "category_Other": "Other",
+  "category_FoodAndDrink": "Food & drink",
+  "category_Groceries": "Groceries",
+  "category_Transport": "Transport",
+  "category_Lodging": "Lodging",
+  "category_Rent": "Rent",
+  "category_Utilities": "Utilities",
+  "category_Entertainment": "Entertainment",
+  "category_Shopping": "Shopping",
+  "category_Travel": "Travel"
 }

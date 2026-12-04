@@ -1,3 +1,4 @@
+import type { CategorySpending, TransactionCategory } from 'features/expenses/categories';
 import type { User } from 'features/users/types';
 
 export interface GroupListItem {
@@ -20,6 +21,7 @@ export interface GroupTransaction {
   yourPart: number;
   /** A repayment between two members rather than an expense. */
   isSettlement: boolean;
+  category: TransactionCategory;
   hasNote: boolean;
   receiptCount: number;
 }
@@ -32,6 +34,16 @@ export interface Group {
   ownerId: string;
   participants: User[];
   transactions: GroupTransaction[];
+}
+
+export interface InvitePreview {
+  groupId: string;
+  name: string;
+  avatarId?: string | null;
+  memberCount: number;
+  /** Name-only members the person joining can take over. */
+  placeholders: User[];
+  isMember: boolean;
 }
 
 export interface Debt {
@@ -100,4 +112,6 @@ export interface CurrencyStatistics {
   monthly: MonthlySpending[];
   /** The largest expenses, largest first. */
   topExpenses: ExpenseSummary[];
+  /** Spending per category, largest first. */
+  categories: CategorySpending[];
 }
