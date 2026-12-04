@@ -12,8 +12,6 @@ export interface UpdateUser {
   id: string;
   name: string;
   avatarId?: string | null;
-  paymentLink?: string | null;
-  paymentNote?: string | null;
 }
 
 /** How to pay someone back; the API only shares it within your groups. */

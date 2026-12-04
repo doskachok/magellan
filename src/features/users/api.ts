@@ -16,13 +16,18 @@ export const usersApi = api.injectEndpoints({
       query: id => `users/${id}/payment-details`,
       providesTags: (_result, _error, id) => [{ type: ApiTag.User, id: `payment-${id}` }],
     }),
+    // Separate from the profile so saving a name can never clear these.
+    updatePaymentDetails: build.mutation<void, PaymentDetails & { userId: string }>({
+      query: ({ userId: _userId, ...body }) => ({ url: 'users/payment-details', method: 'PUT', body }),
+      invalidatesTags: (_result, _error, { userId }) => [{ type: ApiTag.User, id: `payment-${userId}` }],
+    }),
     getKnownUsers: build.query<User[], void>({
       query: () => 'users/knowns',
       providesTags: [ApiTag.KnownUsers],
     }),
     updateUser: build.mutation<User, UpdateUser>({
       query: body => ({ url: 'users', method: 'PUT', body }),
-      invalidatesTags: (_result, _error, { id }) => [{ type: ApiTag.User, id }, { type: ApiTag.User, id: `payment-${id}` }, ApiTag.Group],
+      invalidatesTags: (_result, _error, { id }) => [{ type: ApiTag.User, id }, ApiTag.Group],
     }),
     uploadFile: build.mutation<{ id: string }, File>({
       query: file => {
@@ -39,6 +44,7 @@ export const {
   useSearchUsersQuery,
   useGetKnownUsersQuery,
   useGetPaymentDetailsQuery,
+  useUpdatePaymentDetailsMutation,
   useUpdateUserMutation,
   useUploadFileMutation,
 } = usersApi;

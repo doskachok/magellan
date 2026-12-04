@@ -4,12 +4,12 @@ import toast from 'react-hot-toast';
 
 import { Button, Card, Section, Stack, TextField } from 'components';
 import { getFieldErrors } from 'store/errors';
-import { useGetPaymentDetailsQuery, useUpdateUserMutation } from 'features/users/api';
+import { useGetPaymentDetailsQuery, useUpdatePaymentDetailsMutation } from 'features/users/api';
 import type { PaymentDetails, User } from 'features/users/types';
 
 const PaymentForm = ({ user, details }: { user: User; details: PaymentDetails }) => {
   const { t } = useTranslation('account');
-  const [updateUser, { isLoading, error }] = useUpdateUserMutation();
+  const [updatePaymentDetails, { isLoading, error }] = useUpdatePaymentDetailsMutation();
   const fieldErrors = getFieldErrors(error);
 
   const {
@@ -20,8 +20,7 @@ const PaymentForm = ({ user, details }: { user: User; details: PaymentDetails })
   } = useForm<PaymentDetails>({ defaultValues: { paymentLink: details.paymentLink ?? '', paymentNote: details.paymentNote ?? '' } });
 
   const onSubmit = async (form: PaymentDetails) => {
-    // The API replaces the whole profile, so name and photo go along unchanged.
-    const result = await updateUser({ id: user.id, name: user.name ?? '', avatarId: user.avatarId, ...form });
+    const result = await updatePaymentDetails({ userId: user.id, ...form });
     if ('error' in result) return;
     reset(form);
     toast.success(t('paymentSaved'));
