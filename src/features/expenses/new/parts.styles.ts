@@ -34,6 +34,36 @@ export const Notice = styled.p<{ $tone: keyof typeof NOTICE_COLORS }>`
   font-weight: ${({ theme }) => theme.font.weight.semibold};
 `;
 
+/** `<details>` whose summary shows the defaults, so they stay visible without a field each. */
+export const Disclosure = styled.details`
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: ${({ theme }) => theme.space(3)};
+    min-height: ${({ theme }) => theme.layout.touchTarget};
+    font-weight: ${({ theme }) => theme.font.weight.semibold};
+    list-style: none;
+    cursor: pointer;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary > svg {
+    flex-shrink: 0;
+  }
+
+  &[open] > summary {
+    margin-bottom: ${({ theme }) => theme.space(4)};
+  }
+
+  &[open] > summary > svg {
+    transform: rotate(180deg);
+  }
+`;
+
 export const FooterActions = styled.div`
   display: grid;
   grid-template-columns: 1fr 2fr;

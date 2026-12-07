@@ -1,11 +1,11 @@
-import type { Dispatch } from 'react';
+import { useRef, useState, type ComponentProps, type Dispatch } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, CheckCircle2, CircleDashed } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronDown, CircleDashed } from 'lucide-react';
 
 import { Avatar, Card, PlaceholderLabel, SegmentedControl, SelectField, Stack, TextAreaField, TextField } from 'components';
 import { CURRENCIES, getFileUrl } from 'lib/config';
 import { CATEGORIES, categoryKey, type TransactionCategory } from '../categories';
-import { formatMoney } from 'lib/format';
+import { formatMoney, formatShortDate, toDateInputValue } from 'lib/format';
 import { getDisplayName, type User } from 'features/users/types';
 import type { GroupListItem } from 'features/groups/types';
 import { SPLIT_MODES, type SplitIssue, type SplitPreview, type SplitState } from '../split';
@@ -13,7 +13,24 @@ import type { Receipt } from '../types';
 import { isAmountInput, NOTE_MAX_LENGTH, type DraftAction, type ExpenseDraft } from './draft';
 import { AmountInput } from './parts';
 import { ReceiptPicker } from './ReceiptPicker';
-import { Checkbox, ChoiceRow, Notice, Radio, RowAmount, RowName, RowSubtitle, StepHeading } from './parts.styles';
+import { Checkbox, ChoiceRow, Disclosure, Notice, Radio, RowAmount, RowName, RowSubtitle, StepHeading } from './parts.styles';
+
+const TotalField = ({ draft, dispatch, currencyCode, ...rest }: Pick<DetailsStepProps, 'draft' | 'dispatch' | 'currencyCode'> & Partial<ComponentProps<typeof TextField>>) => {
+  const { t } = useTranslation('expenses');
+  return (
+    <TextField
+      label={t('totalAmount', { currency: currencyCode })}
+      inputMode="decimal"
+      autoComplete="off"
+      placeholder="0.00"
+      value={draft.amount}
+      onChange={event => {
+        if (isAmountInput(event.target.value)) dispatch({ type: 'update', patch: { amount: event.target.value } });
+      }}
+      {...rest}
+    />
+  );
+};
 
 interface DetailsStepProps {
   draft: ExpenseDraft;
@@ -23,69 +40,126 @@ interface DetailsStepProps {
   showErrors: boolean;
   /** When editing: the group can't change, and these receipts are already stored. */
   editing?: { storedReceipts: Receipt[] };
+  total: number;
+  /** Enter on the last field continues to the next step. */
+  onSubmit: () => void;
 }
 
-export const DetailsStep = ({ draft, dispatch, groups, currencyCode, showErrors, editing }: DetailsStepProps) => {
+export const DetailsStep = ({ draft, dispatch, groups, currencyCode, showErrors, editing, total, onSubmit }: DetailsStepProps) => {
   const { t } = useTranslation('expenses');
+  const amountRef = useRef<HTMLInputElement>(null);
+  // Fixed at mount: a group the user still has to pick stays up front, even once picked.
+  const [needsGroup] = useState(() => !draft.groupId);
+  const storedReceipts = (editing?.storedReceipts ?? []).filter(receipt => !draft.removedReceiptIds.includes(receipt.id));
+  const receiptCount = storedReceipts.length + draft.receipts.length;
+  const [isOpen, setIsOpen] = useState(() => Boolean(editing && (draft.note || receiptCount)));
+
+  const date = !draft.date
+    ? t('dateRequired')
+    : draft.date === toDateInputValue()
+      ? t('today')
+      : formatShortDate(`${draft.date}T12:00:00`);
+  const summary = [
+    !needsGroup && groups.find(group => group.id === draft.groupId)?.name,
+    date,
+    t(categoryKey(draft.category), { ns: 'common' }),
+    currencyCode,
+    draft.note.trim() && t('note'),
+    receiptCount > 0 && t('receiptCount', { count: receiptCount }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const groupField = (
+    <SelectField
+      label={t('group')}
+      placeholder={t('selectGroup')}
+      value={draft.groupId}
+      disabled={Boolean(editing)}
+      options={groups.map(group => ({ value: group.id, label: group.name }))}
+      error={showErrors && !draft.groupId ? t('groupRequired') : undefined}
+      onChange={event => dispatch({ type: 'selectGroup', groupId: event.target.value })}
+    />
+  );
 
   return (
     <Stack>
-      <StepHeading>
-        <h2>{t('detailsTitle')}</h2>
-        <p>{t('detailsDescription')}</p>
-      </StepHeading>
       <Card $padded>
         <Stack>
-          <SelectField
-            label={t('group')}
-            placeholder={t('selectGroup')}
-            value={draft.groupId}
-            disabled={Boolean(editing)}
-            options={groups.map(group => ({ value: group.id, label: group.name }))}
-            error={showErrors && !draft.groupId ? t('groupRequired') : undefined}
-            onChange={event => dispatch({ type: 'selectGroup', groupId: event.target.value })}
-          />
+          {needsGroup && groupField}
           <TextField
-            label={t('description')}
+            label={t('detailsTitle')}
             placeholder={t('descriptionPlaceholder')}
             autoComplete="off"
+            // Not when editing, nor when coming back from a later step: the keyboard would only be in the way.
+            autoFocus={!editing && !draft.name}
+            enterKeyHint="next"
             value={draft.name}
             error={showErrors && !draft.name.trim() ? t('descriptionRequired') : undefined}
             onChange={event => dispatch({ type: 'update', patch: { name: event.target.value } })}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+              if (amountRef.current) amountRef.current.focus();
+              else onSubmit();
+            }}
           />
-          <TextField
-            label={t('date')}
-            type="date"
-            value={draft.date}
-            error={showErrors && !draft.date ? t('dateRequired') : undefined}
-            onChange={event => dispatch({ type: 'update', patch: { date: event.target.value } })}
-          />
-          <SelectField
-            label={t('category')}
-            value={String(draft.category)}
-            options={CATEGORIES.map(category => ({ value: String(category), label: t(categoryKey(category), { ns: 'common' }) }))}
-            onChange={event => dispatch({ type: 'update', patch: { category: Number(event.target.value) as TransactionCategory } })}
-          />
-          <SelectField
-            label={t('currency')}
-            value={currencyCode}
-            options={CURRENCIES.map(code => ({ value: code, label: code }))}
-            onChange={event => dispatch({ type: 'update', patch: { currencyCode: event.target.value } })}
-          />
-          <TextAreaField
-            label={t('noteOptional')}
-            maxLength={NOTE_MAX_LENGTH}
-            rows={3}
-            value={draft.note}
-            hint={draft.note.length > NOTE_MAX_LENGTH - 50 ? t('noteLeft', { count: NOTE_MAX_LENGTH - draft.note.length }) : undefined}
-            onChange={event => dispatch({ type: 'update', patch: { note: event.target.value } })}
-          />
-          <ReceiptPicker
-            pending={draft.receipts}
-            stored={(editing?.storedReceipts ?? []).filter(receipt => !draft.removedReceiptIds.includes(receipt.id))}
-            dispatch={dispatch}
-          />
+          {/* With several payers the total is the sum of their amounts, entered on the next step. */}
+          {draft.payerMode === 'single' && (
+            <TotalField
+              ref={amountRef}
+              draft={draft}
+              dispatch={dispatch}
+              currencyCode={currencyCode}
+              enterKeyHint="next"
+              error={showErrors && total <= 0 ? t('amountRequired') : undefined}
+              onKeyDown={event => {
+                if (event.key === 'Enter') onSubmit();
+              }}
+            />
+          )}
         </Stack>
+      </Card>
+      <Card $padded>
+        <Disclosure open={isOpen || (showErrors && !draft.date)} onToggle={event => setIsOpen(event.currentTarget.open)}>
+          <summary>
+            <span>
+              {t('moreDetails')}
+              <RowSubtitle>{summary}</RowSubtitle>
+            </span>
+            <ChevronDown size={20} aria-hidden />
+          </summary>
+          <Stack>
+            {!needsGroup && groupField}
+            <TextField
+              label={t('date')}
+              type="date"
+              value={draft.date}
+              error={showErrors && !draft.date ? t('dateRequired') : undefined}
+              onChange={event => dispatch({ type: 'update', patch: { date: event.target.value } })}
+            />
+            <SelectField
+              label={t('category')}
+              value={String(draft.category)}
+              options={CATEGORIES.map(category => ({ value: String(category), label: t(categoryKey(category), { ns: 'common' }) }))}
+              onChange={event => dispatch({ type: 'update', patch: { category: Number(event.target.value) as TransactionCategory } })}
+            />
+            <SelectField
+              label={t('currency')}
+              value={currencyCode}
+              options={CURRENCIES.map(code => ({ value: code, label: code }))}
+              onChange={event => dispatch({ type: 'update', patch: { currencyCode: event.target.value } })}
+            />
+            <TextAreaField
+              label={t('noteOptional')}
+              maxLength={NOTE_MAX_LENGTH}
+              rows={3}
+              value={draft.note}
+              hint={draft.note.length > NOTE_MAX_LENGTH - 50 ? t('noteLeft', { count: NOTE_MAX_LENGTH - draft.note.length }) : undefined}
+              onChange={event => dispatch({ type: 'update', patch: { note: event.target.value } })}
+            />
+            <ReceiptPicker pending={draft.receipts} stored={storedReceipts} dispatch={dispatch} />
+          </Stack>
+        </Disclosure>
       </Card>
     </Stack>
   );
@@ -103,7 +177,8 @@ interface PaidByStepProps {
 
 export const PaidByStep = ({ draft, dispatch, members, payerId, currencyCode, total, showErrors }: PaidByStepProps) => {
   const { t } = useTranslation('expenses');
-  const totalError = showErrors && total <= 0 ? t('amountRequired') : undefined;
+  // The total comes from step 1; ask here only if this step was reached without one (several payers).
+  const [needsAmount] = useState(() => draft.payerMode === 'multiple' || !draft.amount);
 
   return (
     <Stack>
@@ -124,19 +199,16 @@ export const PaidByStep = ({ draft, dispatch, members, payerId, currencyCode, to
 
       {draft.payerMode === 'single' ? (
         <>
-          <Card $padded>
-            <TextField
-              label={t('totalAmount', { currency: currencyCode })}
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0.00"
-              value={draft.amount}
-              error={totalError}
-              onChange={event => {
-                if (isAmountInput(event.target.value)) dispatch({ type: 'update', patch: { amount: event.target.value } });
-              }}
-            />
-          </Card>
+          {needsAmount && (
+            <Card $padded>
+              <TotalField
+                draft={draft}
+                dispatch={dispatch}
+                currencyCode={currencyCode}
+                error={showErrors && total <= 0 ? t('amountRequired') : undefined}
+              />
+            </Card>
+          )}
           <Card role="radiogroup" aria-label={t('whoPaid')}>
             {members.map(member => (
               <ChoiceRow key={member.id}>
