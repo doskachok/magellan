@@ -47,6 +47,8 @@ const Tagline = styled.p`
 `;
 
 const Panel = styled.main`
+  /* Overlaps the Hero, which is positioned; without this the Hero paints over the card. */
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.space(5)};
