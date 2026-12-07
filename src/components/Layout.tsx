@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 
 import { routes } from 'lib/routes';
+import { fillOverscrollAbove } from 'theme/overscroll';
 import { setNavDirection } from 'lib/viewTransitions';
 import { IconButton } from './IconButton';
 import { Content, Footer } from './Layout.styles';
@@ -25,6 +26,8 @@ const Bar = styled.header`
   background: ${({ theme }) => theme.colors.brand};
   color: ${({ theme }) => theme.colors.onBrand};
   view-transition-name: top-bar;
+
+  ${fillOverscrollAbove}
 
   /* The global blue ring disappears on brand green. */
   :focus-visible {

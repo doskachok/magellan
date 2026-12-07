@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Split as SplitIcon } from 'lucide-react';
 import styled from 'styled-components';
 
+import { fillOverscrollAbove } from 'theme/overscroll';
+
 const Root = styled.div`
   display: flex;
   flex-direction: column;
@@ -10,6 +12,7 @@ const Root = styled.div`
 `;
 
 const Hero = styled.header`
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -19,6 +22,8 @@ const Hero = styled.header`
   background: ${({ theme }) => theme.colors.brand};
   color: ${({ theme }) => theme.colors.onBrand};
   text-align: center;
+
+  ${fillOverscrollAbove}
 `;
 
 const Logo = styled.span`
