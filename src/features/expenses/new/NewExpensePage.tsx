@@ -75,7 +75,7 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
   const previewIsCurrent = previewedSplit === split && !isPreviewing;
 
   const stepIsValid = [
-    Boolean(draft.groupId && draft.name.trim() && draft.date),
+    Boolean(draft.groupId && draft.name.trim() && draft.date) && (draft.payerMode === 'multiple' || total > 0),
     total > 0 && Boolean(payerId),
     previewIsCurrent && preview?.issue === null,
   ][draft.step];
@@ -143,6 +143,8 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
             currencyCode={currencyCode}
             showErrors={showErrors}
             editing={existing && { storedReceipts: existing.receipts }}
+            total={total}
+            onSubmit={goNext}
           />
         );
       case 1:
