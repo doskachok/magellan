@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { NavLink, useMatch, useNavigate } from 'react-router';
 import { ArrowLeft, Plus, UserRound, UsersRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -10,14 +10,54 @@ import { setNavDirection } from 'lib/viewTransitions';
 import { IconButton } from './IconButton';
 import { Content, Footer } from './Layout.styles';
 
-const Root = styled.div<{ $withNav: boolean }>`
+const Root = styled.div<{ $withNav: boolean; $pinned: boolean }>`
   display: flex;
   flex-direction: column;
   min-height: 100%;
   background: ${({ theme }) => theme.colors.background};
   padding-bottom: ${({ theme, $withNav }) =>
     $withNav ? `calc(${theme.layout.bottomNavHeight} + env(safe-area-inset-bottom))` : 'env(safe-area-inset-bottom)'};
+
+  /* Fills only the part of the screen the keyboard leaves visible, so the bars stay on it; the body scrolls. */
+  ${({ $pinned }) =>
+    $pinned &&
+    `
+    position: fixed;
+    top: var(--visible-top, 0);
+    right: 0;
+    left: 0;
+    height: var(--visible-height, 100%);
+    min-height: 0;
+
+    & > main {
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+  `}
 `;
+
+/** Tracks the visual viewport, which iOS shrinks and pans for the keyboard while the layout viewport stays put. */
+const useVisibleViewport = (enabled: boolean) => {
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!enabled || !viewport) return;
+    const style = document.documentElement.style;
+    const sync = () => {
+      style.setProperty('--visible-top', `${viewport.offsetTop}px`);
+      style.setProperty('--visible-height', `${viewport.height}px`);
+    };
+    sync();
+    viewport.addEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
+    return () => {
+      viewport.removeEventListener('resize', sync);
+      viewport.removeEventListener('scroll', sync);
+      style.removeProperty('--visible-top');
+      style.removeProperty('--visible-height');
+    };
+  }, [enabled]);
+};
 
 const Bar = styled.header<{ $plain: boolean }>`
   position: sticky;
@@ -133,16 +173,21 @@ interface ScreenProps {
   children: ReactNode;
   footer?: ReactNode;
   withNav?: boolean;
+  /** Keeps the top bar and footer on screen while the keyboard is up; the content scrolls between them. */
+  pinned?: boolean;
 }
 
-export const Screen = ({ topBar, children, footer, withNav = false }: ScreenProps) => (
-  <Root $withNav={withNav}>
-    {topBar}
-    <Content>{children}</Content>
-    {footer && <Footer>{footer}</Footer>}
-    {withNav && <BottomNav />}
-  </Root>
-);
+export const Screen = ({ topBar, children, footer, withNav = false, pinned = false }: ScreenProps) => {
+  useVisibleViewport(pinned);
+  return (
+    <Root $withNav={withNav} $pinned={pinned}>
+      {topBar}
+      <Content>{children}</Content>
+      {footer && <Footer>{footer}</Footer>}
+      {withNav && <BottomNav />}
+    </Root>
+  );
+};
 
 const Nav = styled.nav`
   position: fixed;
