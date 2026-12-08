@@ -226,6 +226,7 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
 
   return (
     <Screen
+      pinned
       topBar={topBar}
       footer={
         draft.step === 0 ? (
