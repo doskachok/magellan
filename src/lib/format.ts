@@ -19,6 +19,15 @@ const getMoneyFormatter = (currencyCode: string) => {
 
 export const formatMoney = (amount: number, currencyCode: string) => getMoneyFormatter(currencyCode).format(amount);
 
+const amountFormatter = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Money without its currency, for when the symbol is shown on its own. */
+export const formatAmount = (amount: number) => amountFormatter.format(amount);
+
+/** e.g. `€`, `₴`; the code itself where the locale has no symbol. */
+export const currencySymbol = (currencyCode: string) =>
+  getMoneyFormatter(currencyCode).formatToParts(0).find(part => part.type === 'currency')?.value ?? currencyCode;
+
 export const formatDay = (date: Date | string) => {
   const value = new Date(date);
   const sameYear = value.getFullYear() === new Date().getFullYear();

@@ -1,21 +1,43 @@
-import { useRef, useState, type ComponentProps, type Dispatch } from 'react';
+import { createElement, useState, type ComponentProps, type Dispatch } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, CheckCircle2, ChevronDown, CircleDashed } from 'lucide-react';
+import { AlertCircle, AlignLeft, CalendarDays, CheckCircle2, CircleDashed, Paperclip } from 'lucide-react';
 
-import { Avatar, Card, PlaceholderLabel, SegmentedControl, SelectField, Stack, TextAreaField, TextField } from 'components';
+import { Avatar, Button, Card, Dialog, PlaceholderLabel, SegmentedControl, Stack, TextAreaField, TextField } from 'components';
 import { CURRENCIES, getFileUrl } from 'lib/config';
-import { CATEGORIES, categoryKey, type TransactionCategory } from '../categories';
-import { formatMoney, formatShortDate, toDateInputValue } from 'lib/format';
+import { CATEGORIES, categoryIcon, categoryKey, TransactionCategory } from '../categories';
+import { currencySymbol, formatAmount, formatMoney, formatShortDate, toDateInputValue } from 'lib/format';
 import { getDisplayName, type User } from 'features/users/types';
-import type { GroupListItem } from 'features/groups/types';
 import { SPLIT_MODES, type SplitIssue, type SplitPreview, type SplitState } from '../split';
 import type { Receipt } from '../types';
 import { isAmountInput, NOTE_MAX_LENGTH, type DraftAction, type ExpenseDraft } from './draft';
 import { AmountInput } from './parts';
 import { ReceiptPicker } from './ReceiptPicker';
-import { Checkbox, ChoiceRow, Disclosure, Notice, Radio, RowAmount, RowName, RowSubtitle, StepHeading } from './parts.styles';
+import {
+  AmountRow,
+  BigAmount,
+  BigAmountInput,
+  CategoryGrid,
+  CategoryOption,
+  Checkbox,
+  Chip,
+  Chips,
+  ChoiceRow,
+  Composer,
+  CurrencyButton,
+  DialogList,
+  FieldError,
+  MutedLine,
+  Notice,
+  Radio,
+  RowAmount,
+  RowName,
+  RowSubtitle,
+  StepHeading,
+  TitleInput,
+  VisuallyHidden,
+} from './parts.styles';
 
-const TotalField = ({ draft, dispatch, currencyCode, ...rest }: Pick<DetailsStepProps, 'draft' | 'dispatch' | 'currencyCode'> & Partial<ComponentProps<typeof TextField>>) => {
+const TotalField = ({ draft, dispatch, currencyCode, ...rest }: Pick<PaidByStepProps, 'draft' | 'dispatch' | 'currencyCode'> & Partial<ComponentProps<typeof TextField>>) => {
   const { t } = useTranslation('expenses');
   return (
     <TextField
@@ -35,133 +57,176 @@ const TotalField = ({ draft, dispatch, currencyCode, ...rest }: Pick<DetailsStep
 interface DetailsStepProps {
   draft: ExpenseDraft;
   dispatch: Dispatch<DraftAction>;
-  groups: GroupListItem[];
   currencyCode: string;
   showErrors: boolean;
-  /** When editing: the group can't change, and these receipts are already stored. */
+  /** When editing: these receipts are already stored. */
   editing?: { storedReceipts: Receipt[] };
   total: number;
-  /** Enter on the last field continues to the next step. */
+  /** Enter on the title continues to the next step. */
   onSubmit: () => void;
 }
 
-export const DetailsStep = ({ draft, dispatch, groups, currencyCode, showErrors, editing, total, onSubmit }: DetailsStepProps) => {
+type DetailsDialog = 'category' | 'currency' | 'note' | 'receipts' | null;
+
+/** Amount first, then what it was for; the rarely changed defaults are chips that open a picker. */
+export const DetailsStep = ({ draft, dispatch, currencyCode, showErrors, editing, total, onSubmit }: DetailsStepProps) => {
   const { t } = useTranslation('expenses');
-  const amountRef = useRef<HTMLInputElement>(null);
-  // Fixed at mount: a group the user still has to pick stays up front, even once picked.
-  const [needsGroup] = useState(() => !draft.groupId);
+  const [dialog, setDialog] = useState<DetailsDialog>(null);
+  const closeDialog = () => setDialog(null);
   const storedReceipts = (editing?.storedReceipts ?? []).filter(receipt => !draft.removedReceiptIds.includes(receipt.id));
   const receiptCount = storedReceipts.length + draft.receipts.length;
-  const [isOpen, setIsOpen] = useState(() => Boolean(editing && (draft.note || receiptCount)));
+  const update = (patch: Partial<ExpenseDraft>) => dispatch({ type: 'update', patch });
 
-  const date = !draft.date
-    ? t('dateRequired')
-    : draft.date === toDateInputValue()
-      ? t('today')
-      : formatShortDate(`${draft.date}T12:00:00`);
-  const summary = [
-    !needsGroup && groups.find(group => group.id === draft.groupId)?.name,
-    date,
-    t(categoryKey(draft.category), { ns: 'common' }),
-    currencyCode,
-    draft.note.trim() && t('note'),
-    receiptCount > 0 && t('receiptCount', { count: receiptCount }),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
-  const groupField = (
-    <SelectField
-      label={t('group')}
-      placeholder={t('selectGroup')}
-      value={draft.groupId}
-      disabled={Boolean(editing)}
-      options={groups.map(group => ({ value: group.id, label: group.name }))}
-      error={showErrors && !draft.groupId ? t('groupRequired') : undefined}
-      onChange={event => dispatch({ type: 'selectGroup', groupId: event.target.value })}
-    />
-  );
+  const singlePayer = draft.payerMode === 'single';
+  const amountError = showErrors && total <= 0 ? t('amountRequired') : undefined;
+  const titleError = showErrors && !draft.name.trim() ? t('descriptionRequired') : undefined;
+  const isToday = draft.date === toDateInputValue();
 
   return (
-    <Stack>
-      <Card $padded>
-        <Stack>
-          {needsGroup && groupField}
-          <TextField
-            label={t('detailsTitle')}
-            placeholder={t('descriptionPlaceholder')}
-            autoComplete="off"
-            // Not when editing, nor when coming back from a later step: the keyboard would only be in the way.
-            autoFocus={!editing && !draft.name}
-            enterKeyHint="next"
-            value={draft.name}
-            error={showErrors && !draft.name.trim() ? t('descriptionRequired') : undefined}
-            onChange={event => dispatch({ type: 'update', patch: { name: event.target.value } })}
-            onKeyDown={event => {
-              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-              if (amountRef.current) amountRef.current.focus();
-              else onSubmit();
-            }}
-          />
-          {/* With several payers the total is the sum of their amounts, entered on the next step. */}
-          {draft.payerMode === 'single' && (
-            <TotalField
-              ref={amountRef}
-              draft={draft}
-              dispatch={dispatch}
-              currencyCode={currencyCode}
+    <Composer>
+      <AmountRow>
+        <CurrencyButton type="button" aria-label={t('changeCurrency', { currency: currencyCode })} onClick={() => setDialog('currency')}>
+          {currencySymbol(currencyCode)}
+        </CurrencyButton>
+        {singlePayer ? (
+          <>
+            <VisuallyHidden as="label" htmlFor="expense-amount">{t('amount')}</VisuallyHidden>
+            <BigAmountInput
+              id="expense-amount"
+              $length={draft.amount.length || 1}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0"
+              // Not when editing, nor when coming back from a later step: the keyboard would only be in the way.
+              autoFocus={!editing && !draft.amount}
               enterKeyHint="next"
-              error={showErrors && total <= 0 ? t('amountRequired') : undefined}
+              value={draft.amount}
+              aria-invalid={Boolean(amountError)}
+              aria-describedby={amountError ? 'expense-amount-error' : undefined}
+              onChange={event => {
+                if (isAmountInput(event.target.value)) update({ amount: event.target.value });
+              }}
               onKeyDown={event => {
-                if (event.key === 'Enter') onSubmit();
+                if (event.key === 'Enter') document.getElementById('expense-title')?.focus();
               }}
             />
-          )}
-        </Stack>
-      </Card>
-      <Card $padded>
-        <Disclosure open={isOpen || (showErrors && !draft.date)} onToggle={event => setIsOpen(event.currentTarget.open)}>
-          <summary>
-            <span>
-              {t('moreDetails')}
-              <RowSubtitle>{summary}</RowSubtitle>
-            </span>
-            <ChevronDown size={20} aria-hidden />
-          </summary>
-          <Stack>
-            {!needsGroup && groupField}
-            <TextField
-              label={t('date')}
-              type="date"
-              value={draft.date}
-              error={showErrors && !draft.date ? t('dateRequired') : undefined}
-              onChange={event => dispatch({ type: 'update', patch: { date: event.target.value } })}
-            />
-            <SelectField
-              label={t('category')}
-              value={String(draft.category)}
-              options={CATEGORIES.map(category => ({ value: String(category), label: t(categoryKey(category), { ns: 'common' }) }))}
-              onChange={event => dispatch({ type: 'update', patch: { category: Number(event.target.value) as TransactionCategory } })}
-            />
-            <SelectField
-              label={t('currency')}
-              value={currencyCode}
-              options={CURRENCIES.map(code => ({ value: code, label: code }))}
-              onChange={event => dispatch({ type: 'update', patch: { currencyCode: event.target.value } })}
-            />
-            <TextAreaField
-              label={t('noteOptional')}
-              maxLength={NOTE_MAX_LENGTH}
-              rows={3}
-              value={draft.note}
-              hint={draft.note.length > NOTE_MAX_LENGTH - 50 ? t('noteLeft', { count: NOTE_MAX_LENGTH - draft.note.length }) : undefined}
-              onChange={event => dispatch({ type: 'update', patch: { note: event.target.value } })}
-            />
-            <ReceiptPicker pending={draft.receipts} stored={storedReceipts} dispatch={dispatch} />
-          </Stack>
-        </Disclosure>
-      </Card>
-    </Stack>
+          </>
+        ) : (
+          // With several payers the total is the sum of their amounts, entered on the next step.
+          <BigAmount $length={formatAmount(total).length}>{formatAmount(total)}</BigAmount>
+        )}
+      </AmountRow>
+      {!singlePayer && <MutedLine>{t('paidBySeveral')}</MutedLine>}
+      {amountError && <FieldError id="expense-amount-error" role="alert">{amountError}</FieldError>}
+
+      <VisuallyHidden as="label" htmlFor="expense-title">{t('detailsTitle')}</VisuallyHidden>
+      <TitleInput
+        id="expense-title"
+        rows={1}
+        placeholder={t('detailsTitle')}
+        autoComplete="off"
+        enterKeyHint="next"
+        $invalid={Boolean(titleError)}
+        value={draft.name}
+        aria-invalid={Boolean(titleError)}
+        aria-describedby={titleError ? 'expense-title-error' : undefined}
+        onChange={event => update({ name: event.target.value })}
+        onKeyDown={event => {
+          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+          // A title is one line: Enter continues instead of adding a newline.
+          event.preventDefault();
+          onSubmit();
+        }}
+      />
+      {titleError && <FieldError id="expense-title-error" role="alert">{titleError}</FieldError>}
+
+      <Chips>
+        <Chip as="label" $tone={!draft.date ? (showErrors ? 'error' : 'default') : isToday ? 'default' : 'filled'}>
+          <CalendarDays size={15} aria-hidden />
+          <span>{!draft.date ? t('dateRequired') : isToday ? t('today') : formatShortDate(`${draft.date}T12:00:00`)}</span>
+          <input type="date" aria-label={t('date')} value={draft.date} onChange={event => update({ date: event.target.value })} />
+        </Chip>
+        <Chip type="button" $tone={draft.category === TransactionCategory.Other ? 'default' : 'filled'} onClick={() => setDialog('category')}>
+          {createElement(categoryIcon(draft.category), { size: 15, 'aria-hidden': true })}
+          <span>{t(categoryKey(draft.category), { ns: 'common' })}</span>
+        </Chip>
+        <Chip
+          type="button"
+          $tone={receiptCount ? 'filled' : 'default'}
+          aria-label={receiptCount ? t('receiptCount', { count: receiptCount }) : t('addReceipt')}
+          onClick={() => setDialog('receipts')}
+        >
+          <Paperclip size={15} aria-hidden />
+          {receiptCount > 0 && <span aria-hidden>{receiptCount}</span>}
+        </Chip>
+        <Chip type="button" $tone={draft.note.trim() ? 'filled' : 'default'} aria-label={draft.note.trim() ? t('note') : t('addNote')} onClick={() => setDialog('note')}>
+          <AlignLeft size={15} aria-hidden />
+          {draft.note.trim() && <span aria-hidden>{t('note')}</span>}
+        </Chip>
+      </Chips>
+
+      <Dialog open={dialog === 'category'} title={t('category')} onClose={closeDialog}>
+        <CategoryGrid role="radiogroup" aria-label={t('category')}>
+          {CATEGORIES.map(category => {
+            const selected = draft.category === category;
+            return (
+              <CategoryOption
+                key={category}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                $selected={selected}
+                onClick={() => {
+                  update({ category });
+                  closeDialog();
+                }}
+              >
+                {createElement(categoryIcon(category), { size: 18, 'aria-hidden': true })}
+                {t(categoryKey(category), { ns: 'common' })}
+              </CategoryOption>
+            );
+          })}
+        </CategoryGrid>
+      </Dialog>
+
+      <Dialog open={dialog === 'currency'} title={t('currency')} onClose={closeDialog}>
+        <DialogList role="radiogroup" aria-label={t('currency')}>
+          {CURRENCIES.map(code => (
+            <ChoiceRow key={code}>
+              <RowName>
+                {code}
+                <RowSubtitle>{currencySymbol(code)}</RowSubtitle>
+              </RowName>
+              <Radio
+                name="currency"
+                checked={currencyCode === code}
+                onChange={() => {
+                  update({ currencyCode: code });
+                  closeDialog();
+                }}
+              />
+            </ChoiceRow>
+          ))}
+        </DialogList>
+      </Dialog>
+
+      <Dialog open={dialog === 'note'} title={t('note')} onClose={closeDialog}>
+        <TextAreaField
+          label={t('noteOptional')}
+          maxLength={NOTE_MAX_LENGTH}
+          rows={4}
+          value={draft.note}
+          hint={draft.note.length > NOTE_MAX_LENGTH - 50 ? t('noteLeft', { count: NOTE_MAX_LENGTH - draft.note.length }) : undefined}
+          onChange={event => update({ note: event.target.value })}
+        />
+        <Button onClick={closeDialog}>{t('done')}</Button>
+      </Dialog>
+
+      <Dialog open={dialog === 'receipts'} title={t('receipts')} onClose={closeDialog}>
+        <ReceiptPicker pending={draft.receipts} stored={storedReceipts} dispatch={dispatch} />
+        <Button onClick={closeDialog}>{t('done')}</Button>
+      </Dialog>
+    </Composer>
   );
 };
 

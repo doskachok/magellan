@@ -1,11 +1,11 @@
 import { useMemo, useReducer, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
-import { Plus, UsersRound } from 'lucide-react';
+import { ChevronDown, Plus, UsersRound, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-import { Button, ButtonLink, EmptyState, PageSpinner, Screen, TopBar } from 'components';
-import { CURRENCIES } from 'lib/config';
+import { Avatar, Button, ButtonLink, Dialog, EmptyState, PageSpinner, Screen, TopBar } from 'components';
+import { CURRENCIES, getFileUrl } from 'lib/config';
 import { parseAmount, roundMoney } from 'lib/format';
 import { routes } from 'lib/routes';
 import { useDebouncedValue } from 'lib/useDebouncedValue';
@@ -23,8 +23,7 @@ import {
 import { buildAssignments, buildPayerDetails, sumInputs } from '../split';
 import type { Transaction } from '../types';
 import { createDraft, draftFromExpense, draftReducer, type ExpenseDraft } from './draft';
-import { Stepper } from './parts';
-import { FooterActions } from './parts.styles';
+import { ChoiceRow, DialogList, FooterActions, GroupPill, Radio, RowName, RowSubtitle, StepCount } from './parts.styles';
 import { DetailsStep, PaidByStep, SplitStep } from './steps';
 
 interface ExpenseFormProps {
@@ -41,6 +40,8 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
   const [draft, dispatch] = useReducer(draftReducer, initialDraft);
   const [showErrors, setShowErrors] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
+  // Opened on demand, not on entry: the screen opens with the amount focused and the keyboard up.
+  const [isGroupPickerOpen, setIsGroupPickerOpen] = useState(false);
 
   const { data: groups = [], isLoading: isGroupsLoading } = useGetGroupsQuery({ archived: false });
   const { data: group, isFetching: isGroupFetching } = useGetGroupQuery(draft.groupId, { skip: !draft.groupId });
@@ -123,6 +124,7 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
   const goNext = () => {
     if (!stepIsValid) {
       setShowErrors(true);
+      if (!draft.groupId) setIsGroupPickerOpen(true);
       return;
     }
     setShowErrors(false);
@@ -139,7 +141,6 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
           <DetailsStep
             draft={draft}
             dispatch={dispatch}
-            groups={groups}
             currencyCode={currencyCode}
             showErrors={showErrors}
             editing={existing && { storedReceipts: existing.receipts }}
@@ -175,13 +176,40 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
     }
   };
 
-  const topBar = <TopBar title={existing ? t('editExpense') : t('newExpense')} back={true} />;
+  const title = existing ? t('editExpense') : t('newExpense');
+  const groupName = groups.find(item => item.id === draft.groupId)?.name ?? group?.name;
+  // The group can change only on step 1 of a new expense: later steps are built on its members.
+  const canPickGroup = !existing && draft.step === 0;
+  const pillState = !draft.groupId ? (showErrors ? 'error' : 'missing') : canPickGroup ? 'set' : 'fixed';
+  const topBar = (
+    <TopBar
+      plain
+      title={title}
+      back={true}
+      backIcon={existing ? undefined : <X size={22} />}
+      backLabel={existing ? undefined : t('cancel', { ns: 'common' })}
+      center={
+        <GroupPill
+          type="button"
+          $state={pillState}
+          disabled={!canPickGroup}
+          aria-label={groupName ? t('groupIs', { name: groupName }) : t('chooseGroup')}
+          onClick={() => setIsGroupPickerOpen(true)}
+        >
+          <span>{groupName ?? t('chooseGroup')}</span>
+          {canPickGroup && <ChevronDown size={16} aria-hidden />}
+        </GroupPill>
+      }
+      actions={<StepCount aria-label={t('stepOf', { step: draft.step + 1, count: 3 })}>{draft.step + 1}/3</StepCount>}
+    />
+  );
+  const plainTopBar = <TopBar plain title={title} back={true} />;
 
-  if (isGroupsLoading) return <Screen topBar={topBar}><PageSpinner /></Screen>;
+  if (isGroupsLoading) return <Screen topBar={plainTopBar}><PageSpinner /></Screen>;
 
   if (groups.length === 0 && !existing) {
     return (
-      <Screen topBar={topBar}>
+      <Screen topBar={plainTopBar}>
         <EmptyState
           icon={<UsersRound size={28} />}
           title={t('noGroupsTitle')}
@@ -200,18 +228,45 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
     <Screen
       topBar={topBar}
       footer={
-        <FooterActions>
-          <Button variant="secondary" onClick={goBack}>
-            {t('back', { ns: 'common' })}
+        draft.step === 0 ? (
+          // The ✕ in the bar cancels, so step 1 has a single action.
+          <Button onClick={goNext} disabled={showErrors && !stepIsValid}>
+            {t('continue')}
           </Button>
-          <Button onClick={goNext} loading={isCreating || isUpdating || isFinishing} disabled={showErrors && !stepIsValid}>
-            {draft.step === 2 ? t('saveExpense') : t('continue')}
-          </Button>
-        </FooterActions>
+        ) : (
+          <FooterActions>
+            <Button variant="secondary" onClick={goBack}>
+              {t('back', { ns: 'common' })}
+            </Button>
+            <Button onClick={goNext} loading={isCreating || isUpdating || isFinishing} disabled={showErrors && !stepIsValid}>
+              {draft.step === 2 ? t('saveExpense') : t('continue')}
+            </Button>
+          </FooterActions>
+        )
       }
     >
-      <Stepper steps={[t('stepDetails'), t('stepPaidBy'), t('stepSplit')]} current={draft.step} />
       {renderStep()}
+      <Dialog open={isGroupPickerOpen} title={t('whichGroup')} onClose={() => setIsGroupPickerOpen(false)}>
+        <DialogList role="radiogroup" aria-label={t('group')}>
+          {groups.map(item => (
+            <ChoiceRow key={item.id}>
+              <Avatar name={item.name} src={getFileUrl(item.avatarId)} size={36} />
+              <RowName>
+                {item.name}
+                <RowSubtitle>{item.currencyCode}</RowSubtitle>
+              </RowName>
+              <Radio
+                name="group"
+                checked={draft.groupId === item.id}
+                onChange={() => {
+                  dispatch({ type: 'selectGroup', groupId: item.id });
+                  setIsGroupPickerOpen(false);
+                }}
+              />
+            </ChoiceRow>
+          ))}
+        </DialogList>
+      </Dialog>
     </Screen>
   );
 };
@@ -221,7 +276,7 @@ const EditExpense = ({ groupId, expenseId }: { groupId: string; expenseId: strin
   const { data: expense, isLoading } = useGetTransactionQuery(expenseId);
   const { data: group, isLoading: isGroupLoading } = useGetGroupQuery(groupId);
 
-  if (isLoading || isGroupLoading) return <Screen topBar={<TopBar title={t('editExpense')} back={true} />}><PageSpinner /></Screen>;
+  if (isLoading || isGroupLoading) return <Screen topBar={<TopBar plain title={t('editExpense')} back={true} />}><PageSpinner /></Screen>;
   if (!expense || !group) return <Navigate to={routes.group(groupId)} replace />;
   // Repayments are edited in a dialog on their own page, and locked expenses can't be edited at all.
   if (expense.isSettlement || expense.isLocked) return <Navigate to={routes.expense(groupId, expenseId)} replace />;

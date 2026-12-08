@@ -4,8 +4,8 @@ import { ArrowLeft, Plus, UserRound, UsersRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import styled from 'styled-components';
 
+import { openKeyboardEarly } from 'lib/keyboard';
 import { routes } from 'lib/routes';
-import { fillOverscrollAbove } from 'theme/overscroll';
 import { setNavDirection } from 'lib/viewTransitions';
 import { IconButton } from './IconButton';
 import { Content, Footer } from './Layout.styles';
@@ -14,24 +14,23 @@ const Root = styled.div<{ $withNav: boolean }>`
   display: flex;
   flex-direction: column;
   min-height: 100%;
+  background: ${({ theme }) => theme.colors.background};
   padding-bottom: ${({ theme, $withNav }) =>
     $withNav ? `calc(${theme.layout.bottomNavHeight} + env(safe-area-inset-bottom))` : 'env(safe-area-inset-bottom)'};
 `;
 
-const Bar = styled.header`
+const Bar = styled.header<{ $plain: boolean }>`
   position: sticky;
   top: 0;
   z-index: 10;
   padding-top: env(safe-area-inset-top);
-  background: ${({ theme }) => theme.colors.brand};
-  color: ${({ theme }) => theme.colors.onBrand};
+  background: ${({ theme, $plain }) => ($plain ? theme.colors.surface : theme.colors.brand)};
+  color: ${({ theme, $plain }) => ($plain ? theme.colors.text : theme.colors.onBrand)};
   view-transition-name: top-bar;
-
-  ${fillOverscrollAbove}
 
   /* The global blue ring disappears on brand green. */
   :focus-visible {
-    outline-color: ${({ theme }) => theme.colors.onBrand};
+    outline-color: ${({ theme, $plain }) => ($plain ? theme.colors.focus : theme.colors.onBrand)};
   }
 `;
 
@@ -43,6 +42,22 @@ const BarInner = styled.div`
   height: ${({ theme }) => theme.layout.topBarHeight};
   margin: 0 auto;
   padding: ${({ theme }) => theme.space(0, 2)};
+`;
+
+const Center = styled.div`
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+`;
+
+const HiddenTitle = styled.h1`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 `;
 
 const BarTitle = styled.h1<{ $indent: boolean }>`
@@ -65,10 +80,17 @@ interface TopBarProps {
   title: string;
   /** Route to go back to; `true` uses browser history. Omit for top-level screens. */
   back?: string | true;
+  /** Replaces the default back arrow, e.g. an ✕ that cancels a flow. */
+  backIcon?: ReactNode;
+  backLabel?: string;
   actions?: ReactNode;
+  /** White bar instead of brand green. */
+  plain?: boolean;
+  /** Shown in the middle instead of the title, which then stays for screen readers only. */
+  center?: ReactNode;
 }
 
-export const TopBar = ({ title, back, actions }: TopBarProps) => {
+export const TopBar = ({ title, back, backIcon, backLabel, actions, plain = false, center }: TopBarProps) => {
   const navigate = useNavigate();
   const { t } = useTranslation();
 
@@ -82,10 +104,24 @@ export const TopBar = ({ title, back, actions }: TopBarProps) => {
   };
 
   return (
-    <Bar>
+    <Bar $plain={plain} data-top-fill={plain ? 'surface' : 'brand'}>
       <BarInner>
-        {back && <IconButton tone="onBrand" label={t('back')} icon={<ArrowLeft size={22} />} onClick={handleBack} />}
-        <BarTitle $indent={!back}>{title}</BarTitle>
+        {back && (
+          <IconButton
+            tone={plain ? 'default' : 'onBrand'}
+            label={backLabel ?? t('back')}
+            icon={backIcon ?? <ArrowLeft size={22} />}
+            onClick={handleBack}
+          />
+        )}
+        {center ? (
+          <>
+            <HiddenTitle>{title}</HiddenTitle>
+            <Center>{center}</Center>
+          </>
+        ) : (
+          <BarTitle $indent={!back}>{title}</BarTitle>
+        )}
         {actions && <Actions>{actions}</Actions>}
       </BarInner>
     </Bar>
@@ -206,7 +242,7 @@ const BottomNav = () => {
           </NavItem>
         </li>
         <li>
-          <AddItem to={routes.newExpense(contextualGroupId)} viewTransition>
+          <AddItem to={routes.newExpense(contextualGroupId)} viewTransition onClick={() => openKeyboardEarly('decimal')}>
             <span aria-hidden>
               <Plus size={20} />
             </span>

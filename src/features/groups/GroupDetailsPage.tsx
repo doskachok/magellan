@@ -24,6 +24,7 @@ import {
 import { getFileUrl } from 'lib/config';
 import { categoryIcon } from 'features/expenses/categories';
 import { dayKey, formatDay, formatMoney, toneOf } from 'lib/format';
+import { openKeyboardEarly } from 'lib/keyboard';
 import { routes } from 'lib/routes';
 import { useCurrentUserId } from 'features/users/api';
 import { useGetGroupDebtsQuery, useGetGroupQuery } from './api';
@@ -259,7 +260,7 @@ const GroupDetailsPage = () => {
       }
       footer={
         group && (
-          <ButtonLink to={routes.newExpense(groupId)} fullWidth icon={<Plus size={20} />}>
+          <ButtonLink to={routes.newExpense(groupId)} fullWidth icon={<Plus size={20} />} onClick={() => openKeyboardEarly('decimal')}>
             {t('addExpense')}
           </ButtonLink>
         )
