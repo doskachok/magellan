@@ -1,20 +1,16 @@
-import { css } from 'styled-components';
-
 /**
- * For a coloured header at the very top of the page. iOS rubber-band overscroll drags the page down
- * and would reveal the page background between the status bar and the header; this paints the
- * header's own background upward so the gap takes its colour instead. The element must be
- * positioned (relative, sticky, …) so the pseudo-element anchors to it.
+ * iOS rubber-band overscroll shows the page's canvas, never elements placed above the page, so the
+ * canvas takes the top bar's colour while the page is nearer its top and the page colour nearer its
+ * bottom (see GlobalStyle). Screens paint their own background, so the canvas shows only in overscroll.
  */
-export const fillOverscrollAbove = css`
-  &::before {
-    content: '';
-    position: absolute;
-    right: 0;
-    bottom: 100%;
-    left: 0;
-    height: 100vh;
-    background: inherit;
-    pointer-events: none;
-  }
-`;
+export const trackOverscrollEdge = () => {
+  const root = document.documentElement;
+  const sync = () => {
+    const max = root.scrollHeight - window.innerHeight;
+    // scrollY goes negative while pulled down and past `max` while pushed up.
+    root.dataset.edge = window.scrollY > 0 && window.scrollY > max / 2 ? 'bottom' : 'top';
+  };
+  window.addEventListener('scroll', sync, { passive: true });
+  window.addEventListener('resize', sync);
+  sync();
+};

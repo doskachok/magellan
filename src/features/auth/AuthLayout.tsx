@@ -3,12 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Split as SplitIcon } from 'lucide-react';
 import styled from 'styled-components';
 
-import { fillOverscrollAbove } from 'theme/overscroll';
-
 const Root = styled.div`
   display: flex;
   flex-direction: column;
   min-height: 100%;
+  background: ${({ theme }) => theme.colors.background};
 `;
 
 const Hero = styled.header`
@@ -22,8 +21,6 @@ const Hero = styled.header`
   background: ${({ theme }) => theme.colors.brand};
   color: ${({ theme }) => theme.colors.onBrand};
   text-align: center;
-
-  ${fillOverscrollAbove}
 `;
 
 const Logo = styled.span`
@@ -71,7 +68,7 @@ export const AuthLayout = ({ title, children }: { title: string; children: React
 
   return (
     <Root>
-      <Hero>
+      <Hero data-top-fill="brand">
         <Logo aria-hidden>
           <SplitIcon size={30} />
         </Logo>

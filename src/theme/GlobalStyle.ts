@@ -30,6 +30,19 @@ export const GlobalStyle = createGlobalStyle`
     height: 100%;
   }
 
+  /* What iOS shows when the page is pulled past its edges; see theme/overscroll.ts. */
+  html {
+    background: ${({ theme }) => theme.colors.background};
+  }
+
+  html:not([data-edge='bottom']):has([data-top-fill='brand']) {
+    background: ${({ theme }) => theme.colors.brand};
+  }
+
+  html:not([data-edge='bottom']):has([data-top-fill='surface']) {
+    background: ${({ theme }) => theme.colors.surface};
+  }
+
   body {
     margin: 0;
     background: ${({ theme }) => theme.colors.background};
