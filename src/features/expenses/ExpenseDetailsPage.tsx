@@ -1,7 +1,7 @@
 import { createElement, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
-import { HandCoins, Lock, Pencil, Receipt, Trash2 } from 'lucide-react';
+import { HandCoins, Lock, Pencil, Receipt, Repeat, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import styled from 'styled-components';
 
@@ -184,6 +184,17 @@ const ExpenseDetailsPage = () => {
             <Balance variant={expense.isSettlement ? 'settlement' : 'expense'} align="left" amount={myBalance} currencyCode={expense.currencyCode} />
           </YourShare>
         </Hero>
+
+        {expense.recurringPaymentId && (
+          <Card>
+            <ListRow
+              to={routes.recurringPayment(groupId, expense.recurringPaymentId)}
+              leading={<Repeat size={20} aria-hidden />}
+              title={t('recurringPayment')}
+              subtitle={t('addedByRecurringHint')}
+            />
+          </Card>
+        )}
 
         {expense.isLocked && (
           <LockedHint $padded>

@@ -58,6 +58,7 @@ export const ApiTag = {
   User: 'User',
   KnownUsers: 'KnownUsers',
   Activity: 'Activity',
+  RecurringPayments: 'RecurringPayments',
 } as const;
 
 export const api = createApi({

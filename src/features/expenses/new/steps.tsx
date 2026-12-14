@@ -1,6 +1,6 @@
 import { createElement, useState, type ComponentProps, type Dispatch } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, AlignLeft, CalendarDays, CheckCircle2, CircleDashed, Paperclip } from 'lucide-react';
+import { AlertCircle, AlignLeft, CalendarDays, CheckCircle2, CircleDashed, Paperclip, Repeat } from 'lucide-react';
 
 import { Avatar, Button, Card, Dialog, PlaceholderLabel, SegmentedControl, Stack, TextAreaField, TextField } from 'components';
 import { CURRENCIES, getFileUrl } from 'lib/config';
@@ -9,6 +9,7 @@ import { currencySymbol, formatAmount, formatMoney, formatShortDate, toDateInput
 import { getDisplayName, type User } from 'features/users/types';
 import { SPLIT_MODES, type SplitIssue, type SplitPreview, type SplitState } from '../split';
 import type { Receipt } from '../types';
+import { FREQUENCIES } from 'features/recurring/types';
 import { isAmountInput, NOTE_MAX_LENGTH, type DraftAction, type ExpenseDraft } from './draft';
 import { AmountInput } from './parts';
 import { ReceiptPicker } from './ReceiptPicker';
@@ -61,15 +62,17 @@ interface DetailsStepProps {
   showErrors: boolean;
   /** When editing: these receipts are already stored. */
   editing?: { storedReceipts: Receipt[] };
+  /** Editing a recurring payment: it can't be turned back into a one-off, and the date is its next charge. */
+  editingRecurring?: boolean;
   total: number;
   /** Enter on the title continues to the next step. */
   onSubmit: () => void;
 }
 
-type DetailsDialog = 'category' | 'currency' | 'note' | 'receipts' | null;
+type DetailsDialog = 'category' | 'currency' | 'note' | 'receipts' | 'repeats' | null;
 
 /** Amount first, then what it was for; the rarely changed defaults are chips that open a picker. */
-export const DetailsStep = ({ draft, dispatch, currencyCode, showErrors, editing, total, onSubmit }: DetailsStepProps) => {
+export const DetailsStep = ({ draft, dispatch, currencyCode, showErrors, editing, editingRecurring, total, onSubmit }: DetailsStepProps) => {
   const { t } = useTranslation('expenses');
   const [dialog, setDialog] = useState<DetailsDialog>(null);
   const closeDialog = () => setDialog(null);
@@ -81,6 +84,11 @@ export const DetailsStep = ({ draft, dispatch, currencyCode, showErrors, editing
   const amountError = showErrors && total <= 0 ? t('amountRequired') : undefined;
   const titleError = showErrors && !draft.name.trim() ? t('descriptionRequired') : undefined;
   const isToday = draft.date === toDateInputValue();
+  const repeating = draft.repeats !== null;
+  const dayText = !draft.date ? t('dateRequired') : isToday ? t('today') : formatShortDate(`${draft.date}T12:00:00`);
+  const dateText = !draft.date || !repeating ? dayText : t(editingRecurring ? 'nextChargeOn' : 'firstChargeOn', { date: dayText });
+  // Picked as a calendar day in the browser; the billing day is the same day of the month (or week, or year).
+  const billingDay = draft.date ? new Date(`${draft.date}T12:00:00`) : new Date();
 
   return (
     <Composer>
@@ -143,14 +151,25 @@ export const DetailsStep = ({ draft, dispatch, currencyCode, showErrors, editing
       <Chips>
         <Chip as="label" $tone={!draft.date ? (showErrors ? 'error' : 'default') : isToday ? 'default' : 'filled'}>
           <CalendarDays size={15} aria-hidden />
-          <span>{!draft.date ? t('dateRequired') : isToday ? t('today') : formatShortDate(`${draft.date}T12:00:00`)}</span>
-          <input type="date" aria-label={t('date')} value={draft.date} onChange={event => update({ date: event.target.value })} />
+          <span>{dateText}</span>
+          <input type="date" aria-label={repeating ? t(editingRecurring ? 'nextCharge' : 'firstCharge') : t('date')} value={draft.date} onChange={event => update({ date: event.target.value })} />
         </Chip>
         <Chip type="button" $tone={draft.category === TransactionCategory.Other ? 'default' : 'filled'} onClick={() => setDialog('category')}>
           {createElement(categoryIcon(draft.category), { size: 15, 'aria-hidden': true })}
           <span>{t(categoryKey(draft.category), { ns: 'common' })}</span>
         </Chip>
-        <Chip
+        {!editing && (
+          <Chip
+            type="button"
+            $tone={repeating ? 'filled' : 'default'}
+            aria-label={repeating ? undefined : t('repeatsNever')}
+            onClick={() => setDialog('repeats')}
+          >
+            <Repeat size={15} aria-hidden />
+            {repeating && <span>{t(`frequency_${draft.repeats}`)}</span>}
+          </Chip>
+        )}
+        {!repeating && <Chip
           type="button"
           $tone={receiptCount ? 'filled' : 'default'}
           aria-label={receiptCount ? t('receiptCount', { count: receiptCount }) : t('addReceipt')}
@@ -158,7 +177,7 @@ export const DetailsStep = ({ draft, dispatch, currencyCode, showErrors, editing
         >
           <Paperclip size={15} aria-hidden />
           {receiptCount > 0 && <span aria-hidden>{receiptCount}</span>}
-        </Chip>
+        </Chip>}
         <Chip type="button" $tone={draft.note.trim() ? 'filled' : 'default'} aria-label={draft.note.trim() ? t('note') : t('addNote')} onClick={() => setDialog('note')}>
           <AlignLeft size={15} aria-hidden />
           {draft.note.trim() && <span aria-hidden>{t('note')}</span>}
@@ -187,6 +206,30 @@ export const DetailsStep = ({ draft, dispatch, currencyCode, showErrors, editing
             );
           })}
         </CategoryGrid>
+      </Dialog>
+
+      <Dialog open={dialog === 'repeats'} title={t('repeats')} onClose={closeDialog}>
+        <DialogList role="radiogroup" aria-label={t('repeats')}>
+          {[...(editingRecurring ? [] : [null]), ...FREQUENCIES].map(frequency => (
+            <ChoiceRow key={frequency ?? 'never'}>
+              <RowName>
+                {frequency === null ? t('repeatsNever') : t(`frequencyLong_${frequency}`)}
+                {frequency !== null && (
+                  <RowSubtitle>{t(`billingDay_${frequency}`, { date: billingDay })}</RowSubtitle>
+                )}
+              </RowName>
+              <Radio
+                name="repeats"
+                checked={draft.repeats === frequency}
+                onChange={() => {
+                  update({ repeats: frequency });
+                  closeDialog();
+                }}
+              />
+            </ChoiceRow>
+          ))}
+        </DialogList>
+        <MutedLine>{t(editingRecurring ? 'repeatsEditHint' : 'repeatsHint')}</MutedLine>
       </Dialog>
 
       <Dialog open={dialog === 'currency'} title={t('currency')} onClose={closeDialog}>

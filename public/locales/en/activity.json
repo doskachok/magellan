@@ -44,5 +44,11 @@
   "method_Shares": "By shares",
   "type_18": "{{actor}} joined with the invite link",
   "type_19": "{{actor}} joined as {{name}}",
-  "field_category": "Category"
+  "field_category": "Category",
+  "type_20": "{{actor}} set up recurring “{{name}}” ({{amount}})",
+  "type_21": "{{actor}} edited recurring “{{name}}”",
+  "type_22": "{{actor}} paused recurring “{{name}}”",
+  "type_23": "{{actor}} resumed recurring “{{name}}”",
+  "type_24": "{{actor}} stopped recurring “{{name}}”",
+  "type_25": "Recurring “{{name}}” was paused because someone in it left the group"
 }

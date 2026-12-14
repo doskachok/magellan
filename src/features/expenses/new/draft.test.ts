@@ -1,7 +1,9 @@
 import { buildAssignments, buildPayerDetails } from '../split';
 import { SplitMethod, type Transaction } from '../types';
 import { TransactionCategory } from '../categories';
-import { createDraft, draftFromExpense, draftReducer, type ExpenseDraft } from './draft';
+import { RecurringFrequency, RecurringStatus, type RecurringPayment } from 'features/recurring/types';
+import { toDateInputValue } from 'lib/format';
+import { createDraft, draftFromExpense, draftFromRecurring, draftReducer, type ExpenseDraft } from './draft';
 
 const members = ['alice', 'bob', 'carol'];
 
@@ -155,5 +157,57 @@ describe('draftReducer receipts', () => {
 describe('createDraft', () => {
   it('starts as Other', () => {
     expect(createDraft('g1').category).toBe(TransactionCategory.Other);
+  });
+});
+
+describe('draftFromRecurring', () => {
+  const recurring = (overrides: Partial<RecurringPayment>): RecurringPayment => ({
+    id: 'r1',
+    groupId: 'g1',
+    ownerId: 'alice',
+    name: 'Netflix',
+    note: null,
+    category: TransactionCategory.Other,
+    currencyCode: 'EUR',
+    frequency: RecurringFrequency.Monthly,
+    status: RecurringStatus.Active,
+    anchorDate: '2099-01-15',
+    nextChargeDate: '2099-01-15',
+    totalAmount: 18,
+    isLocked: false,
+    payerDetails: [{ payerId: 'alice', amount: 18 }],
+    partialsAssignments: [
+      { userId: 'alice', partialAmount: 0, splitMethod: SplitMethod.Equal },
+      { userId: 'bob', partialAmount: 0, splitMethod: SplitMethod.Equal },
+    ],
+    ...overrides,
+  });
+
+  it('round-trips the template and keeps the frequency', () => {
+    const original = recurring({});
+    const draft = draftFromRecurring(original, members);
+
+    expect(draft.repeats).toBe(RecurringFrequency.Monthly);
+    expect(draft.date).toBe('2099-01-15');
+    expect(draft.groupId).toBe('g1');
+    expect(roundTrip({ ...draft, payerId: 'alice' })).toEqual({
+      payerDetails: original.payerDetails,
+      partialsAssignments: original.partialsAssignments,
+    });
+  });
+
+  it('moves a next charge in the past up to today', () => {
+    expect(draftFromRecurring(recurring({ nextChargeDate: '2020-01-15' }), members).date).toBe(toDateInputValue());
+  });
+});
+
+describe('draftReducer repeats', () => {
+  it('starts as a one-off and drops picked receipts once it repeats', () => {
+    const start = draftReducer(createDraft('g1'), { type: 'addReceipts', files: [new File(['x'], 'a.png')] });
+    expect(start.repeats).toBeNull();
+
+    const repeating = draftReducer(start, { type: 'update', patch: { repeats: RecurringFrequency.Weekly } });
+    expect(repeating.repeats).toBe(RecurringFrequency.Weekly);
+    expect(repeating.receipts).toEqual([]);
   });
 });

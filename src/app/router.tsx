@@ -19,6 +19,7 @@ const JoinGroupPage = lazy(() => import('features/groups/JoinGroupPage'));
 const NewExpensePage = lazy(() => import('features/expenses/new/NewExpensePage'));
 const ExpenseDetailsPage = lazy(() => import('features/expenses/ExpenseDetailsPage'));
 const AccountPage = lazy(() => import('features/account/AccountPage'));
+const RecurringPaymentPage = lazy(() => import('features/recurring/RecurringPaymentPage'));
 
 const RootLayout = () => (
   <Suspense fallback={<PageSpinner />}>
@@ -67,6 +68,8 @@ export const router = createBrowserRouter([
           { path: routePatterns.expense, element: <ExpenseDetailsPage /> },
           { path: routePatterns.newExpense, element: <NewExpensePage /> },
           { path: routePatterns.editExpense, element: <NewExpensePage /> },
+          { path: routePatterns.recurringPayment, element: <RecurringPaymentPage /> },
+          { path: routePatterns.editRecurringPayment, element: <NewExpensePage /> },
           { path: routes.account, element: <AccountPage /> },
           { path: routePatterns.join, element: <JoinGroupPage /> },
         ],

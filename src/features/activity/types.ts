@@ -22,6 +22,12 @@ export enum ActivityType {
   ReceiptRemoved = 17,
   MemberJoined = 18,
   PlaceholderClaimed = 19,
+  RecurringCreated = 20,
+  RecurringEdited = 21,
+  RecurringPaused = 22,
+  RecurringResumed = 23,
+  RecurringStopped = 24,
+  RecurringAutoPaused = 25,
 }
 
 export interface FieldChange {
