@@ -1,7 +1,7 @@
 import { createElement, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
-import { ChartPie, CheckCircle2, HandCoins, History, Plus, Receipt, Settings } from 'lucide-react';
+import { ChartPie, CheckCircle2, HandCoins, History, Plus, Receipt, Repeat, Settings } from 'lucide-react';
 import styled from 'styled-components';
 
 import {
@@ -23,10 +23,13 @@ import {
 } from 'components';
 import { getFileUrl } from 'lib/config';
 import { categoryIcon } from 'features/expenses/categories';
-import { dayKey, formatDay, formatMoney, toneOf } from 'lib/format';
+import { dayKey, formatDay, formatMoney, formatShortDate, toneOf } from 'lib/format';
 import { openKeyboardEarly } from 'lib/keyboard';
 import { routes } from 'lib/routes';
 import { useCurrentUserId } from 'features/users/api';
+import { useGetRecurringPaymentsQuery } from 'features/recurring/api';
+import { StatusTag } from 'features/recurring/StatusTag';
+import { RecurringStatus, type RecurringPayment } from 'features/recurring/types';
 import { useGetGroupDebtsQuery, useGetGroupQuery } from './api';
 import type { Debt, GroupTransaction } from './types';
 
@@ -83,6 +86,13 @@ const SettledRow = styled.div`
   color: ${({ theme }) => theme.colors.positive};
 `;
 
+const RecurringMark = styled(Repeat)`
+  flex-shrink: 0;
+  margin-left: ${({ theme }) => theme.space(1)};
+  vertical-align: -2px;
+  color: ${({ theme }) => theme.colors.textMuted};
+`;
+
 const involves = (debt: Debt, userId: string) => debt.lenderId === userId || debt.debtorId === userId;
 
 const groupByDay = (transactions: GroupTransaction[]) => {
@@ -102,6 +112,7 @@ const GroupDetailsPage = () => {
 
   const { data: group, isLoading } = useGetGroupQuery(groupId);
   const { data: debts = [] } = useGetGroupDebtsQuery(groupId);
+  const { data: recurring = [] } = useGetRecurringPaymentsQuery(groupId);
 
   const myBalance = useMemo(
     () =>
@@ -158,6 +169,23 @@ const GroupDetailsPage = () => {
     );
   };
 
+  const renderRecurring = (payment: RecurringPayment) => (
+      <ListRow
+        key={payment.id}
+        to={routes.recurringPayment(groupId, payment.id)}
+        leading={<ExpenseIcon aria-hidden>{createElement(categoryIcon(payment.category), { size: 20 })}</ExpenseIcon>}
+        title={payment.name}
+        subtitle={
+          <MoneyText>
+            {formatMoney(payment.totalAmount, payment.currencyCode)} · {t(`frequency_${payment.frequency}`, { ns: 'expenses' })}
+            {payment.status === RecurringStatus.Active &&
+              ` · ${t('nextOn', { ns: 'expenses', date: formatShortDate(`${payment.nextChargeDate}T12:00:00`) })}`}
+          </MoneyText>
+        }
+        trailing={<StatusTag status={payment.status} />}
+      />
+  );
+
   const renderBody = () => {
     if (isLoading) return <PageSpinner />;
     if (!group) return <EmptyState icon={<Receipt size={28} />} title={t('groupNotFound')} />;
@@ -193,6 +221,13 @@ const GroupDetailsPage = () => {
           </Section>
         )}
 
+        {recurring.length > 0 && (
+          <Section title={t('recurring', { ns: 'expenses' })}>
+            {/* The API lists active, then paused, then ended. */}
+            <Card>{recurring.map(renderRecurring)}</Card>
+          </Section>
+        )}
+
         <Section title={t('expenses')}>
           {days.length === 0 ? (
             <Card>
@@ -223,7 +258,18 @@ const GroupDetailsPage = () => {
                               </ExpenseIcon>
                             )
                           }
-                          title={transaction.isSettlement ? t('settlement') : transaction.name}
+                          title={
+                            transaction.isSettlement ? (
+                              t('settlement')
+                            ) : (
+                              <>
+                                {transaction.name}
+                                {transaction.recurringPaymentId && (
+                                  <RecurringMark size={14} role="img" aria-label={t('addedByRecurring', { ns: 'expenses' })} />
+                                )}
+                              </>
+                            )
+                          }
                           subtitle={<MoneyText>{formatMoney(transaction.totalAmount, transaction.currencyCode)}</MoneyText>}
                           trailing={
                             <Balance

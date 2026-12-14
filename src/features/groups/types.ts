@@ -24,6 +24,8 @@ export interface GroupTransaction {
   category: TransactionCategory;
   hasNote: boolean;
   receiptCount: number;
+  /** The recurring payment that added it, if any. */
+  recurringPaymentId?: string | null;
 }
 
 export interface Group {

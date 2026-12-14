@@ -38,6 +38,8 @@ export interface Transaction {
   note?: string | null;
   /** Someone in it left the group, so it can't be edited, deleted or restored. */
   isLocked: boolean;
+  /** The recurring payment that added it, if any. */
+  recurringPaymentId?: string | null;
   receipts: Receipt[];
   payerDetails: PayerDetail[];
   partialsAssignments: PartialAssignment[];

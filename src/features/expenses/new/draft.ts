@@ -2,6 +2,7 @@ import { TransactionCategory } from '../categories';
 import { toDateInputValue } from 'lib/format';
 import type { AmountInputs, RestMode, SplitMode, SplitState } from '../split';
 import { SplitMethod, type PartialAssignment, type Transaction } from '../types';
+import type { RecurringFrequency, RecurringPayment } from 'features/recurring/types';
 
 export type PayerMode = 'single' | 'multiple';
 
@@ -23,6 +24,8 @@ export interface ExpenseDraft {
   /** Optional; empty means no note. */
   note: string;
   category: TransactionCategory;
+  /** Null for a one-off expense; otherwise saving creates a recurring payment and `date` is its first (or next) charge. */
+  repeats: RecurringFrequency | null;
   payerMode: PayerMode;
   /** Empty means "the current user". */
   payerId: string;
@@ -38,7 +41,7 @@ export interface ExpenseDraft {
 export type DraftAction =
   | { type: 'goTo'; step: ExpenseDraft['step'] }
   | { type: 'selectGroup'; groupId: string }
-  | { type: 'update'; patch: Partial<Pick<ExpenseDraft, 'name' | 'date' | 'currencyCode' | 'note' | 'category' | 'payerMode' | 'payerId' | 'amount'>> }
+  | { type: 'update'; patch: Partial<Pick<ExpenseDraft, 'name' | 'date' | 'currencyCode' | 'note' | 'category' | 'repeats' | 'payerMode' | 'payerId' | 'amount'>> }
   | { type: 'setPayerAmount'; userId: string; value: string }
   | { type: 'setSplitMode'; mode: SplitMode }
   | { type: 'toggleIncluded'; userId: string; included: boolean }
@@ -59,6 +62,7 @@ export const createDraft = (groupId = ''): ExpenseDraft => ({
   currencyCode: '',
   note: '',
   category: TransactionCategory.Other,
+  repeats: null,
   payerMode: 'single',
   payerId: '',
   amount: '',
@@ -107,7 +111,9 @@ const splitFromAssignments = (parts: PartialAssignment[], memberIds: string[]): 
 };
 
 /** The draft that saving unchanged would turn back into the same expense. */
-export const draftFromExpense = (expense: Transaction, groupId: string, memberIds: string[]): ExpenseDraft => {
+type ExpenseFields = Pick<Transaction, 'name' | 'paymentDateUtc' | 'currencyCode' | 'note' | 'category' | 'payerDetails' | 'partialsAssignments'>;
+
+export const draftFromExpense = (expense: ExpenseFields, groupId: string, memberIds: string[]): ExpenseDraft => {
   const single = expense.payerDetails.length === 1;
 
   return {
@@ -125,6 +131,16 @@ export const draftFromExpense = (expense: Transaction, groupId: string, memberId
   };
 };
 
+/** Editing a recurring payment: the date is its next charge, which can't be in the past (a paused one may lag behind). */
+export const draftFromRecurring = (payment: RecurringPayment, memberIds: string[]): ExpenseDraft => {
+  const today = toDateInputValue();
+  const next = payment.nextChargeDate < today ? today : payment.nextChargeDate;
+  return {
+    ...draftFromExpense({ ...payment, paymentDateUtc: `${next}T12:00:00` }, payment.groupId, memberIds),
+    repeats: payment.frequency,
+  };
+};
+
 export const draftReducer = (draft: ExpenseDraft, action: DraftAction): ExpenseDraft => {
   switch (action.type) {
     case 'goTo':
@@ -133,7 +149,8 @@ export const draftReducer = (draft: ExpenseDraft, action: DraftAction): ExpenseD
       // Payers and participants belong to the group, so a different group starts them over.
       return { ...draft, groupId: action.groupId, currencyCode: '', payerId: '', payerAmounts: {}, split: emptySplit() };
     case 'update':
-      return { ...draft, ...action.patch };
+      // Receipts belong to single expenses, so they'd be lost on a recurring one: drop them when it starts repeating.
+      return { ...draft, ...action.patch, ...(action.patch.repeats != null && { receipts: [] }) };
     case 'setPayerAmount':
       return { ...draft, payerAmounts: { ...draft.payerAmounts, [action.userId]: action.value } };
     case 'setSplitMode':

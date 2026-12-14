@@ -22,7 +22,9 @@ import {
 } from '../api';
 import { buildAssignments, buildPayerDetails, sumInputs } from '../split';
 import type { Transaction } from '../types';
-import { createDraft, draftFromExpense, draftReducer, type ExpenseDraft } from './draft';
+import { useCreateRecurringPaymentMutation, useGetRecurringPaymentQuery, useUpdateRecurringPaymentMutation } from 'features/recurring/api';
+import { RecurringStatus, type RecurringPayment } from 'features/recurring/types';
+import { createDraft, draftFromExpense, draftFromRecurring, draftReducer, type ExpenseDraft } from './draft';
 import { ChoiceRow, DialogList, FooterActions, GroupPill, Radio, RowName, RowSubtitle, StepCount } from './parts.styles';
 import { DetailsStep, PaidByStep, SplitStep } from './steps';
 
@@ -30,9 +32,11 @@ interface ExpenseFormProps {
   initialDraft: ExpenseDraft;
   /** Set when editing an existing expense. */
   existing?: Transaction;
+  /** Set when editing a recurring payment. */
+  existingRecurring?: RecurringPayment;
 }
 
-const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
+const ExpenseForm = ({ initialDraft, existing, existingRecurring }: ExpenseFormProps) => {
   const { t } = useTranslation('expenses');
   const navigate = useNavigate();
   const userId = useCurrentUserId();
@@ -46,7 +50,10 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
   const { data: groups = [], isLoading: isGroupsLoading } = useGetGroupsQuery({ archived: false });
   const { data: group, isFetching: isGroupFetching } = useGetGroupQuery(draft.groupId, { skip: !draft.groupId });
   const [createTransaction, { isLoading: isCreating }] = useCreateTransactionMutation();
-  const [updateTransaction, { isLoading: isUpdating }] = useUpdateTransactionMutation();
+  const [updateTransaction, { isLoading: isUpdatingExpense }] = useUpdateTransactionMutation();
+  const [createRecurring, { isLoading: isCreatingRecurring }] = useCreateRecurringPaymentMutation();
+  const [updateRecurring, { isLoading: isUpdatingRecurring }] = useUpdateRecurringPaymentMutation();
+  const isUpdating = isUpdatingExpense || isCreatingRecurring || isUpdatingRecurring;
   const [uploadReceipt] = useUploadReceiptMutation();
   const [deleteReceipt] = useDeleteReceiptMutation();
 
@@ -98,7 +105,29 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
     }
   };
 
+  const saveRecurring = async (frequency: NonNullable<ExpenseDraft['repeats']>) => {
+    const body = {
+      groupId: draft.groupId,
+      name: draft.name.trim(),
+      currencyCode,
+      note: draft.note.trim() || null,
+      category: draft.category,
+      frequency,
+      // Noon UTC: the API reads the calendar day from it and bills on that day.
+      paymentDateUtc: `${draft.date}T12:00:00Z`,
+      ...split,
+    };
+
+    const result = existingRecurring ? await updateRecurring({ ...body, id: existingRecurring.id }) : await createRecurring(body);
+    if (!('data' in result) || !result.data) return;
+
+    toast.success(t(existingRecurring ? 'recurringSaved' : 'recurringAdded'));
+    navigate(routes.recurringPayment(draft.groupId, result.data.id), { replace: true });
+  };
+
   const save = async () => {
+    if (draft.repeats !== null) return saveRecurring(draft.repeats);
+
     const body = {
       groupId: draft.groupId,
       name: draft.name.trim(),
@@ -144,6 +173,7 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
             currencyCode={currencyCode}
             showErrors={showErrors}
             editing={existing && { storedReceipts: existing.receipts }}
+            editingRecurring={Boolean(existingRecurring)}
             total={total}
             onSubmit={goNext}
           />
@@ -176,18 +206,18 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
     }
   };
 
-  const title = existing ? t('editExpense') : t('newExpense');
+  const title = existingRecurring ? t('editRecurring') : existing ? t('editExpense') : draft.repeats !== null ? t('newRecurring') : t('newExpense');
   const groupName = groups.find(item => item.id === draft.groupId)?.name ?? group?.name;
   // The group can change only on step 1 of a new expense: later steps are built on its members.
-  const canPickGroup = !existing && draft.step === 0;
+  const canPickGroup = !existing && !existingRecurring && draft.step === 0;
   const pillState = !draft.groupId ? (showErrors ? 'error' : 'missing') : canPickGroup ? 'set' : 'fixed';
   const topBar = (
     <TopBar
       plain
       title={title}
       back={true}
-      backIcon={existing ? undefined : <X size={22} />}
-      backLabel={existing ? undefined : t('cancel', { ns: 'common' })}
+      backIcon={existing || existingRecurring ? undefined : <X size={22} />}
+      backLabel={existing || existingRecurring ? undefined : t('cancel', { ns: 'common' })}
       center={
         <GroupPill
           type="button"
@@ -207,7 +237,7 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
 
   if (isGroupsLoading) return <Screen topBar={plainTopBar}><PageSpinner /></Screen>;
 
-  if (groups.length === 0 && !existing) {
+  if (groups.length === 0 && !existing && !existingRecurring) {
     return (
       <Screen topBar={plainTopBar}>
         <EmptyState
@@ -240,7 +270,7 @@ const ExpenseForm = ({ initialDraft, existing }: ExpenseFormProps) => {
               {t('back', { ns: 'common' })}
             </Button>
             <Button onClick={goNext} loading={isCreating || isUpdating || isFinishing} disabled={showErrors && !stepIsValid}>
-              {draft.step === 2 ? t('saveExpense') : t('continue')}
+              {draft.step === 2 ? t(draft.repeats !== null ? 'saveRecurring' : 'saveExpense') : t('continue')}
             </Button>
           </FooterActions>
         )
@@ -286,10 +316,24 @@ const EditExpense = ({ groupId, expenseId }: { groupId: string; expenseId: strin
   return <ExpenseForm key={expense.id} initialDraft={draft} existing={expense} />;
 };
 
+const EditRecurring = ({ groupId, recurringId }: { groupId: string; recurringId: string }) => {
+  const { t } = useTranslation('expenses');
+  const { data: payment, isLoading } = useGetRecurringPaymentQuery(recurringId);
+  const { data: group, isLoading: isGroupLoading } = useGetGroupQuery(groupId);
+
+  if (isLoading || isGroupLoading) return <Screen topBar={<TopBar plain title={t('editRecurring')} back={true} />}><PageSpinner /></Screen>;
+  if (!payment || !group) return <Navigate to={routes.group(groupId)} replace />;
+  if (payment.status === RecurringStatus.Stopped) return <Navigate to={routes.recurringPayment(groupId, recurringId)} replace />;
+
+  const draft = draftFromRecurring(payment, group.participants.map(member => member.id));
+  return <ExpenseForm key={payment.id} initialDraft={draft} existingRecurring={payment} />;
+};
+
 const NewExpensePage = () => {
-  const { groupId, expenseId } = useParams();
+  const { groupId, expenseId, recurringId } = useParams();
   const [searchParams] = useSearchParams();
 
+  if (groupId && recurringId) return <EditRecurring groupId={groupId} recurringId={recurringId} />;
   if (groupId && expenseId) return <EditExpense groupId={groupId} expenseId={expenseId} />;
   return <ExpenseForm initialDraft={createDraft(searchParams.get('groupId') ?? '')} />;
 };
