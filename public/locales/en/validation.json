@@ -7,7 +7,7 @@
   "emailInvalid": "Enter a valid email address.",
   "passwordRequired": "Enter your password.",
   "passwordRules": "Password doesn't meet the requirements below.",
-  "passwordRuleLength": "8–16 characters",
+  "passwordRuleLength": "At least 8 characters",
   "passwordRuleUppercase": "One uppercase letter",
   "passwordRuleLowercase": "One lowercase letter",
   "passwordRuleNumber": "One number",
