@@ -3,7 +3,7 @@ import { SplitMethod, type Transaction } from '../types';
 import { TransactionCategory } from '../categories';
 import { RecurringFrequency, RecurringStatus, type RecurringPayment } from 'features/recurring/types';
 import { toDateInputValue } from 'lib/format';
-import { createDraft, draftFromExpense, draftFromRecurring, draftReducer, type ExpenseDraft } from './draft';
+import { createDraft, draftFromExpense, draftFromRecurring, draftReducer, splitFromAssignments, type ExpenseDraft } from './draft';
 
 const members = ['alice', 'bob', 'carol'];
 
@@ -209,5 +209,45 @@ describe('draftReducer repeats', () => {
     const repeating = draftReducer(start, { type: 'update', patch: { repeats: RecurringFrequency.Weekly } });
     expect(repeating.repeats).toBe(RecurringFrequency.Weekly);
     expect(repeating.receipts).toEqual([]);
+  });
+});
+
+describe('default split', () => {
+  const byShares = splitFromAssignments(
+    [
+      { userId: 'alice', partialAmount: 2, splitMethod: SplitMethod.Shares },
+      { userId: 'bob', partialAmount: 1.5, splitMethod: SplitMethod.Shares },
+    ],
+    members,
+  );
+
+  it('fills in a new expense, leaving out members without a share', () => {
+    const draft = draftReducer(createDraft('g1'), { type: 'startSplit', defaultSplit: byShares });
+
+    expect(roundTrip(draft).partialsAssignments).toEqual([
+      { userId: 'alice', partialAmount: 2, splitMethod: SplitMethod.Shares },
+      { userId: 'bob', partialAmount: 1.5, splitMethod: SplitMethod.Shares },
+    ]);
+  });
+
+  it('does not overwrite what was typed, until another group is picked', () => {
+    let draft = draftReducer(createDraft('g1'), { type: 'startSplit', defaultSplit: byShares });
+    draft = draftReducer(draft, { type: 'setSplitValue', userId: 'bob', value: '4' });
+    draft = draftReducer(draft, { type: 'startSplit', defaultSplit: byShares });
+    expect(draft.split.values).toEqual({ alice: '2', bob: '4' });
+
+    draft = draftReducer(draft, { type: 'selectGroup', groupId: 'g2' });
+    draft = draftReducer(draft, { type: 'startSplit', defaultSplit: byShares });
+    expect(draft.split.values).toEqual({ alice: '2', bob: '1.5' });
+  });
+
+  it('never touches the split of an expense being edited', () => {
+    const draft = draftFromExpense(
+      expense({ partialsAssignments: [{ userId: 'carol', partialAmount: 0, splitMethod: SplitMethod.Equal }] }),
+      'g1',
+      members,
+    );
+
+    expect(draftReducer(draft, { type: 'startSplit', defaultSplit: byShares })).toBe(draft);
   });
 });

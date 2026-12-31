@@ -29,6 +29,7 @@ import { getDisplayName, type User } from 'features/users/types';
 import { useGetGroupDebtsQuery, useGetGroupQuery, useSaveGroupMutation } from './api';
 import { AddMemberDialog } from './AddMemberDialog';
 import { formatBalances, openBalances } from './memberBalance';
+import { DefaultSplitSection } from './settings/DefaultSplitSection';
 import { GroupActionsSection } from './settings/GroupActionsSection';
 import { InviteSection } from './settings/InviteSection';
 import { MemberMenu } from './settings/MemberMenu';
@@ -198,6 +199,7 @@ const GroupSettingsPage = () => {
           {/* Keyed so the form re-initialises when the loaded group changes. */}
           <GroupDetailsForm key={group?.id ?? 'new'} group={group} />
           {group && <MembersSection group={group} />}
+          {group && <DefaultSplitSection key={group.id + JSON.stringify(group.defaultSplit)} group={group} />}
           {group && <InviteSection group={group} />}
           {group && <GroupActionsSection group={group} />}
         </>

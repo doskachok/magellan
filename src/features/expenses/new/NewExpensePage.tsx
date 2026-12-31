@@ -24,7 +24,7 @@ import { buildAssignments, buildPayerDetails, sumInputs } from '../split';
 import type { Transaction } from '../types';
 import { useCreateRecurringPaymentMutation, useGetRecurringPaymentQuery, useUpdateRecurringPaymentMutation } from 'features/recurring/api';
 import { RecurringStatus, type RecurringPayment } from 'features/recurring/types';
-import { createDraft, draftFromExpense, draftFromRecurring, draftReducer, type ExpenseDraft } from './draft';
+import { createDraft, draftFromExpense, draftFromRecurring, draftReducer, splitFromAssignments, type ExpenseDraft } from './draft';
 import { ChoiceRow, DialogList, FooterActions, GroupPill, Radio, RowName, RowSubtitle, StepCount } from './parts.styles';
 import { DetailsStep, PaidByStep, SplitStep } from './steps';
 
@@ -59,6 +59,12 @@ const ExpenseForm = ({ initialDraft, existing, existingRecurring }: ExpenseFormP
 
   const members = useMemo(() => group?.participants ?? [], [group]);
   const memberIds = useMemo(() => members.map(member => member.id), [members]);
+
+  // No default split reads as an equal one between everyone.
+  const defaultSplit = useMemo(
+    () => (group?.defaultSplit?.length ? splitFromAssignments(group.defaultSplit, memberIds) : createDraft().split),
+    [group, memberIds],
+  );
 
   // Unset choices fall back to sensible defaults instead of being synced into state by effects.
   const groupCurrency = groups.find(item => item.id === draft.groupId)?.currencyCode ?? group?.currencyCode;
@@ -158,7 +164,11 @@ const ExpenseForm = ({ initialDraft, existing, existingRecurring }: ExpenseFormP
     }
     setShowErrors(false);
     if (draft.step === 2) void save();
-    else withViewTransition('forward', () => dispatch({ type: 'goTo', step: (draft.step + 1) as 1 | 2 }));
+    else
+      withViewTransition('forward', () => {
+        if (draft.step === 1) dispatch({ type: 'startSplit', defaultSplit });
+        dispatch({ type: 'goTo', step: (draft.step + 1) as 1 | 2 });
+      });
   };
 
   const renderStep = () => {
@@ -198,6 +208,7 @@ const ExpenseForm = ({ initialDraft, existing, existingRecurring }: ExpenseFormP
             members={members}
             currencyCode={currencyCode}
             total={total}
+            defaultSplit={defaultSplit}
             preview={preview}
             isPreviewing={!previewIsCurrent}
             showErrors={showErrors}

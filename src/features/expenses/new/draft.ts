@@ -32,6 +32,8 @@ export interface ExpenseDraft {
   amount: string;
   payerAmounts: AmountInputs;
   split: SplitState;
+  /** False until the split step is first opened for the chosen group; the group's default split is filled in then. */
+  splitStarted: boolean;
   /** Optional receipts to upload on save. */
   receipts: PendingReceipt[];
   /** Already stored receipts to remove on save (editing only). */
@@ -43,7 +45,8 @@ export type DraftAction =
   | { type: 'selectGroup'; groupId: string }
   | { type: 'update'; patch: Partial<Pick<ExpenseDraft, 'name' | 'date' | 'currencyCode' | 'note' | 'category' | 'repeats' | 'payerMode' | 'payerId' | 'amount'>> }
   | { type: 'setPayerAmount'; userId: string; value: string }
-  | { type: 'setSplitMode'; mode: SplitMode }
+  | { type: 'startSplit'; defaultSplit: SplitState }
+  | { type: 'setSplitMode'; mode: SplitMode; values?: AmountInputs }
   | { type: 'toggleIncluded'; userId: string; included: boolean }
   | { type: 'setSplitValue'; userId: string; value: string }
   | { type: 'setSplitRest'; rest: RestMode }
@@ -68,6 +71,7 @@ export const createDraft = (groupId = ''): ExpenseDraft => ({
   amount: '',
   payerAmounts: {},
   split: emptySplit(),
+  splitStarted: false,
   receipts: [],
   removedReceiptIds: [],
 });
@@ -85,7 +89,7 @@ const money = (value: number) => value.toFixed(2);
  * Reads the split back from assignments. Fixed amounts mixed with `Equal` or `Shares` entries are the
  * `amount` mode with its rest shared equally or proportionally (see `buildAssignments`).
  */
-const splitFromAssignments = (parts: PartialAssignment[], memberIds: string[]): SplitState => {
+export const splitFromAssignments = (parts: PartialAssignment[], memberIds: string[]): SplitState => {
   const fixed = parts.filter(part => part.splitMethod === SplitMethod.AssignedAmount);
   const others = parts.filter(part => part.splitMethod !== SplitMethod.AssignedAmount);
   const mode = fixed.length ? 'amount' : (METHOD_TO_MODE[others[0]?.splitMethod ?? SplitMethod.Equal] ?? 'equal');
@@ -128,6 +132,7 @@ export const draftFromExpense = (expense: ExpenseFields, groupId: string, member
     amount: single ? money(expense.payerDetails[0].amount) : '',
     payerAmounts: single ? {} : Object.fromEntries(expense.payerDetails.map(payer => [payer.payerId, money(payer.amount)])),
     split: splitFromAssignments(expense.partialsAssignments, memberIds),
+    splitStarted: true,
   };
 };
 
@@ -147,14 +152,17 @@ export const draftReducer = (draft: ExpenseDraft, action: DraftAction): ExpenseD
       return { ...draft, step: action.step };
     case 'selectGroup':
       // Payers and participants belong to the group, so a different group starts them over.
-      return { ...draft, groupId: action.groupId, currencyCode: '', payerId: '', payerAmounts: {}, split: emptySplit() };
+      return { ...draft, groupId: action.groupId, currencyCode: '', payerId: '', payerAmounts: {}, split: emptySplit(), splitStarted: false };
     case 'update':
       // Receipts belong to single expenses, so they'd be lost on a recurring one: drop them when it starts repeating.
       return { ...draft, ...action.patch, ...(action.patch.repeats != null && { receipts: [] }) };
     case 'setPayerAmount':
       return { ...draft, payerAmounts: { ...draft.payerAmounts, [action.userId]: action.value } };
+    case 'startSplit':
+      // Only the first time: going back a step and returning keeps what was typed.
+      return draft.splitStarted ? draft : { ...draft, split: action.defaultSplit, splitStarted: true };
     case 'setSplitMode':
-      return { ...draft, split: { ...draft.split, mode: action.mode, values: {}, rest: 'none', restIncluded: {} } };
+      return { ...draft, split: { ...draft.split, mode: action.mode, values: action.values ?? {}, rest: 'none', restIncluded: {} } };
     case 'toggleIncluded':
       return { ...draft, split: { ...draft.split, included: { ...draft.split.included, [action.userId]: action.included } } };
     case 'setSplitValue':

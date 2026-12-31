@@ -7,12 +7,13 @@ import { CURRENCIES, getFileUrl } from 'lib/config';
 import { CATEGORIES, categoryIcon, categoryKey, TransactionCategory } from '../categories';
 import { currencySymbol, formatAmount, formatMoney, formatShortDate, toDateInputValue } from 'lib/format';
 import { getDisplayName, type User } from 'features/users/types';
-import { SPLIT_MODES, type SplitIssue, type SplitPreview, type SplitState } from '../split';
+import { SPLIT_MODES, type SplitPreview, type SplitState } from '../split';
 import type { Receipt } from '../types';
 import { FREQUENCIES } from 'features/recurring/types';
 import { isAmountInput, NOTE_MAX_LENGTH, type DraftAction, type ExpenseDraft } from './draft';
 import { AmountInput } from './parts';
 import { ReceiptPicker } from './ReceiptPicker';
+import { useIssueText } from './useIssueText';
 import {
   AmountRow,
   BigAmount,
@@ -367,6 +368,8 @@ interface SplitStepProps {
   members: User[];
   currencyCode: string;
   total: number;
+  /** The group's default split, offered again when its method is picked. */
+  defaultSplit: SplitState;
   /** The API's preview of the split; undefined until the first one arrives. */
   preview: SplitPreview | undefined;
   /** The preview doesn't reflect the latest input yet. */
@@ -374,39 +377,7 @@ interface SplitStepProps {
   showErrors: boolean;
 }
 
-/** Words for the API's verdict. Only wording is chosen here; every number comes from the API. */
-const useIssueText = () => {
-  const { t } = useTranslation('expenses');
-  return (issue: SplitIssue, split: SplitState, total: number, currencyCode: string) => {
-    const remaining = issue.remaining ?? 0;
-    switch (issue.kind) {
-      case 'noPayers':
-        return t('amountRequired');
-      case 'noParticipants':
-        // Nothing was entered yet, so everything is still to be assigned.
-        return {
-          equal: t('issueNoParticipants'),
-          amount: t('issueAmountLeft', { amount: formatMoney(total, currencyCode) }),
-          percent: t('issuePercentLeft', { percent: 100 }),
-          shares: t('issueNoShares'),
-        }[split.mode];
-      case 'noShares':
-        return t('issueNoShares');
-      case 'invalidSplit':
-        return t('issueInvalidSplit');
-      case 'amountMismatch':
-        // With a rest option on, money left over means nobody was ticked to take it.
-        if (remaining > 0 && split.mode === 'amount' && split.rest !== 'none') return t(`issueNoRestTakers_${split.rest}`);
-        return remaining > 0
-          ? t('issueAmountLeft', { amount: formatMoney(remaining, currencyCode) })
-          : t('issueAmountOver', { amount: formatMoney(-remaining, currencyCode) });
-      case 'percentMismatch':
-        return remaining > 0 ? t('issuePercentLeft', { percent: remaining }) : t('issuePercentOver', { percent: -remaining });
-    }
-  };
-};
-
-export const SplitStep = ({ draft, dispatch, members, currencyCode, total, preview, isPreviewing, showErrors }: SplitStepProps) => {
+export const SplitStep = ({ draft, dispatch, members, currencyCode, total, defaultSplit, preview, isPreviewing, showErrors }: SplitStepProps) => {
   const { t } = useTranslation('expenses');
   const issueText = useIssueText();
   const { mode, rest } = draft.split;
@@ -426,7 +397,9 @@ export const SplitStep = ({ draft, dispatch, members, currencyCode, total, previ
       <SegmentedControl
         label={t('splitMethod')}
         value={mode}
-        onChange={value => dispatch({ type: 'setSplitMode', mode: value })}
+        onChange={value =>
+          dispatch({ type: 'setSplitMode', mode: value, values: value === defaultSplit.mode ? defaultSplit.values : undefined })
+        }
         options={SPLIT_MODES.map(value => ({ value, label: t(`mode_${value}`) }))}
       />
 

@@ -1,4 +1,5 @@
 import { api, ApiTag } from 'store/api';
+import type { PartialAssignment } from 'features/expenses/types';
 import type { User } from 'features/users/types';
 import type { CreateSettlement, CurrencyStatistics, Debt, Group, GroupListItem, InvitePreview, SaveGroup } from './types';
 
@@ -41,6 +42,13 @@ export const groupsApi = api.injectEndpoints({
     saveGroup: build.mutation<Group, SaveGroup>({
       query: ({ id, ...body }) => ({ url: URL, method: id ? 'PUT' : 'POST', body: id ? { id, ...body } : body }),
       invalidatesTags: result => (result ? groupTags(result.id) : [ApiTag.Groups]),
+    }),
+    setDefaultSplit: build.mutation<void, { groupId: string; partialsAssignments: PartialAssignment[] }>({
+      query: ({ groupId, ...body }) => ({ url: `${URL}/${groupId}/default-split`, method: 'PUT', body }),
+      invalidatesTags: (_result, _error, { groupId }) => [
+        { type: ApiTag.Group, id: groupId },
+        { type: ApiTag.Activity, id: groupId },
+      ],
     }),
     addParticipant: build.mutation<void, ParticipantRequest>({
       query: ({ groupId, userId }) => ({ url: `${URL}/${groupId}/participants`, method: 'POST', body: { userId } }),
@@ -104,6 +112,7 @@ export const {
   useGetGroupDebtsQuery,
   useGetGroupStatisticsQuery,
   useSaveGroupMutation,
+  useSetDefaultSplitMutation,
   useAddParticipantMutation,
   useRemoveParticipantMutation,
   useSettleDebtMutation,
