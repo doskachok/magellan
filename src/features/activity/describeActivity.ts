@@ -24,6 +24,7 @@ const formatValue = (change: FieldChange, value: string, currency: string | null
     case 'category':
       return t(`category_${value}`, { ns: 'common' });
     case 'split':
+    case 'defaultSplit':
       // The API sends the method's code first, e.g. `Equal: Alice 10.00, Bob 10.00`.
       return value.replace(/^(\w+):/, (_match, method: string) => `${t(`method_${method}`)}:`);
     default:
@@ -49,10 +50,12 @@ export const describeActivity = (item: ActivityItem, currentUserId: string, t: T
 
   const changes = (details.changes ?? []).map(change => {
     if (change.field === 'avatar') return t('photoChanged');
+    // Without a default split, new expenses are split equally.
+    const empty = change.field === 'defaultSplit' ? t('method_Equal') : t('empty');
     return t('change', {
       field: t(`field_${change.field}`),
-      from: change.from ? formatValue(change, change.from, details.currency, t) : t('empty'),
-      to: change.to ? formatValue(change, change.to, details.currency, t) : t('empty'),
+      from: change.from ? formatValue(change, change.from, details.currency, t) : empty,
+      to: change.to ? formatValue(change, change.to, details.currency, t) : empty,
     });
   });
 

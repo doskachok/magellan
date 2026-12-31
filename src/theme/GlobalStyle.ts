@@ -30,22 +30,24 @@ export const GlobalStyle = createGlobalStyle`
     height: 100%;
   }
 
-  /* What iOS shows when the page is pulled past its edges; see theme/overscroll.ts. */
-  html {
+  /*
+   * What iOS shows when the page is pulled past its edges; see theme/overscroll.ts. The page colour sits
+   * on #root, not body: WebKit lays body's background over html's, so an opaque body would hide the fill.
+   */
+  html, #root {
     background: ${({ theme }) => theme.colors.background};
   }
 
-  html:not([data-edge='bottom']):has([data-top-fill='brand']) {
+  html[data-overscroll='top']:has([data-top-fill='brand']) {
     background: ${({ theme }) => theme.colors.brand};
   }
 
-  html:not([data-edge='bottom']):has([data-top-fill='surface']) {
+  html[data-overscroll='top']:has([data-top-fill='surface']) {
     background: ${({ theme }) => theme.colors.surface};
   }
 
   body {
     margin: 0;
-    background: ${({ theme }) => theme.colors.background};
     color: ${({ theme }) => theme.colors.text};
     font-family: ${({ theme }) => theme.font.family};
     font-size: ${({ theme }) => theme.font.size.md};

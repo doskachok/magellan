@@ -2,7 +2,7 @@ import * as yup from 'yup';
 
 // Values are i18n keys from the `validation` namespace; mirrors the API's CreateUserValidator.
 export const PASSWORD_RULES = [
-  { key: 'passwordRuleLength', test: (value: string) => value.length >= 8 && value.length <= 16 },
+  { key: 'passwordRuleLength', test: (value: string) => value.length >= 8 },
   { key: 'passwordRuleUppercase', test: (value: string) => /[A-Z]/.test(value) },
   { key: 'passwordRuleLowercase', test: (value: string) => /[a-z]/.test(value) },
   { key: 'passwordRuleNumber', test: (value: string) => /\d/.test(value) },

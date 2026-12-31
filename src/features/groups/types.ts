@@ -1,4 +1,5 @@
 import type { CategorySpending, TransactionCategory } from 'features/expenses/categories';
+import type { PartialAssignment } from 'features/expenses/types';
 import type { User } from 'features/users/types';
 
 export interface GroupListItem {
@@ -34,6 +35,8 @@ export interface Group {
   currencyCode: string;
   avatarId?: string | null;
   ownerId: string;
+  /** The split new expenses start with, by percent or shares; empty means equally between everyone. */
+  defaultSplit?: PartialAssignment[];
   participants: User[];
   transactions: GroupTransaction[];
 }
